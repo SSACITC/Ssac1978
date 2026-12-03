@@ -5,19 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://i.ytimg.com; media-src 'self' blob: https:; frame-src https://www.youtube-nocookie.com https://accounts.google.com https://ssacitc-1f62f.firebaseapp.com; connect-src 'self' https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>SSACITC – Safiuddin Sarker Academy and College</title>
+<title>SSACITC – Information and Technology Club</title>
+<meta name="description" content="Official website of the Information Technology Club of Safiuddin Sarker Academy and College, Tongi, Gazipur.">
+<meta property="og:title" content="SSACITC – IT Club">
+<meta property="og:description" content="Learn. Build. Innovate. Inspire.">
+<meta property="og:type" content="website">
 <link rel="icon" href="logo.jpg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&family=Outfit:wght@500;600&family=Noto+Sans+Bengali:wght@400;600&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">  
+<link rel="stylesheet" href="panel.css">
 </head>
 <body>
 <div class="bgfx" aria-hidden="true"><i></i><i></i><i></i><canvas id="net"></canvas></div>
 <header class="top">
-  <button class="back" id="backBtn" hidden aria-label="Back" data-ic="back"></button><a class="brand" href="#home"><img src="logo.jpg" alt="SSACITC logo"><span><b>SSACITC</b><small>Safiuddin Sarker Academy and College</small></span></a>
+  <button class="back" id="backBtn" hidden aria-label="Back" data-ic="back"></button><a class="brand" href="#home"><img src="logo.jpg" alt="SSACITC logo"><span><b>SSACITC</b><small>SSAC Information and Technology Club</small></span></a>
   <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" data-ic="menu"></button>
   <button class="kebab" id="kebab" aria-label="Menu" aria-haspopup="true" data-ic="dots" hidden></button><div class="kmenu" id="kmenu" hidden></div>
   <nav id="nav">
-    <a href="#home">Home</a><a href="#about">About</a><a href="#focus">Focus areas</a><a href="#committee">Community</a><a href="#ranking">Ranking</a><a href="#events">Activities</a><a href="#projects">Projects</a><a href="#gallery">Gallery</a><a href="#notices">Notices</a><a href="#join">Membership</a><a href="#contact">Contact</a>
+    <a href="#home">Home</a><a href="#about">About</a><a href="#focus">Focus areas</a><div class="dd" id="dd"><button type="button" class="ddb" id="ddb" aria-expanded="false" aria-haspopup="true">Panel <span data-ic="caret"></span></button><div class="ddm" id="ddm"><a href="#teachers">Teachers’ Panel</a><a href="#executive">Executive Panel</a><a href="#organizing">Organizing Panel</a></div></div><a href="#ranking">Ranking</a><a href="#events">Activities</a><a href="#projects">Projects</a><a href="#gallery">Gallery</a><a href="#notices">Notices</a><a href="#join">Membership</a><a href="#contact">Contact</a>
     <span class="acts" id="acts"></span>
   </nav>
 </header>
@@ -25,10 +30,10 @@
 <main>
 <section id="home" class="hero">
   <div class="hero-copy">
-    <p class="kick">Safiuddin Sarker Academy and College</p>
+    <p class="kick">SSAC Information and Technology Club</p>
     <h1>Build the future with technology.</h1>
     <p class="lead">A student technology club. Explore ideas, develop skills, and build alongside others.</p>
-    <div class="btns"><a class="btn primary" href="#about">Explore the club <span data-ic="arrow"></span></a><a class="btn ghost" href="#register">Registration</a><a class="btn ghost" href="#login">Log in</a></div>
+    <div class="btns"><a class="btn primary" href="#about">Explore the club <span data-ic="arrow"></span></a><a class="btn ghost" href="#joinus">Join SSACITC</a><a class="btn ghost" href="#login">Log in</a></div>
   </div>
   <div class="orb"><i class="ring r1"></i><i class="ring r2"></i><img src="hero.jpg" alt="SSAC Information Technology Club logo"></div>
   <nav class="tiles" id="tiles" aria-label="Quick links"></nav>
@@ -41,10 +46,9 @@
   <div class="trace" id="focusList"></div>
 </section>
 
-<section id="committee" class="page">
-  <header class="ph"><h2>Community</h2><p class="lead">Our teachers, executives and organizers.</p></header>
-  <div id="comList"></div>
-</section>
+<section id="teachers" class="page"></section>
+<section id="executive" class="page"></section>
+<section id="organizing" class="page"></section>
 
 <section id="events" class="page">
   <header class="ph"><h2>Events &amp; activities</h2><p class="lead">The activities SSACITC runs for its members. Exact dates and details are posted in the notices feed.</p></header>
@@ -85,9 +89,11 @@
   <div id="ctExtra"></div>
 </section>
 <section id="register" class="page"></section>
+<section id="joinus" class="page"></section>
 <section id="login" class="page"></section>
 <section id="forgot" class="page"></section>
 <section id="notices" class="page"></section>
+<section id="attendance-list" class="page"></section>
 <section id="m-home" class="page"></section>
 <section id="m-feed" class="page"></section>
 <section id="m-profile" class="page"></section>
@@ -122,14 +128,14 @@
 </main>
 
 <footer class="foot">
-  <a class="brand" href="#home"><img src="logo.jpg" alt=""><span><b>SSACITC</b><small>Safiuddin Sarker Academy and College</small></span></a>
-  <div class="cols"><a href="#about">About</a><a href="#focus">Focus areas</a><a href="#committee">Community</a><a href="#ranking">Ranking</a><a href="#events">Activities</a><a href="#projects">Projects</a><a href="#gallery">Gallery</a><a href="#notices">Notices</a><a href="#join">Membership</a><a href="#contact">Contact</a><a data-social="facebook" href="#">Facebook</a><a data-social="instagram" href="#">Instagram @ssacitc_official</a></div>
+  <a class="brand" href="#home"><img src="logo.jpg" alt=""><span><b>SSACITC</b><small>SSAC Information and Technology Club</small></span></a>
+  <div class="cols"><a href="#about">About</a><a href="#focus">Focus areas</a><a href="#teachers">Teachers’ Panel</a><a href="#executive">Executive Panel</a><a href="#organizing">Organizing Panel</a><a href="#ranking">Ranking</a><a href="#events">Activities</a><a href="#projects">Projects</a><a href="#gallery">Gallery</a><a href="#notices">Notices</a><a href="#join">Membership</a><a href="#contact">Contact</a><a data-social="facebook" href="#">Facebook</a><a data-social="instagram" href="#">Instagram @ssacitc_official</a></div>
   <p class="muted small">Official information should be updated by the club or school administrators.</p>
 </footer>
 
 <div id="lb" hidden></div>
 <nav class="bnav" id="bnav"></nav><div id="toast" role="status"></div>
 <script src="boot.js"></script>
-<script type="module" src="script.js"></script>
+<script type="module" src="script.js?v=2"></script>
 </body>
 </html>

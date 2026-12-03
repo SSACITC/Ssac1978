@@ -164,6 +164,7 @@ const P = {
   send: '<path d="m22 2-11 11M22 2l-7 20-4-9-9-4z"/>', camera: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>', logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'
 };
+P.caret = '<path d="m6 9 6 6 6-6"/>';
 P.dots = '<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/>';
 Object.assign(P, { check: '<path d="M20 6 9 17l-5-5"/>', cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>', help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>', video: '<path d="m22 8-6 4 6 4z"/><rect x="2" y="6" width="14" height="12" rx="2"/>', trophy: '<path d="M6 9H4a2 2 0 0 1-2-2V5h4M18 9h2a2 2 0 0 0 2-2V5h-4M6 3h12v6a6 6 0 0 1-12 0zM12 15v4M8 21h8"/>' });
 const ic = n => `<svg class="i" viewBox="0 0 24 24">${P[n] || ""}</svg>`;
@@ -175,8 +176,8 @@ const focus = [["brain", "AI", "Explore how intelligent tools work and experimen
 $("#tiles").innerHTML = [["about", "Who we are", "What the club stands for."], ["events", "What we do", "Workshops, builds and talks."], ["join", "Join us", "Register and become a member."]].map(t => `<a href="#${t[0]}"><h3>${t[1]}</h3><p>${t[2]}</p>${ic("arrow")}</a>`).join("");
 $("#focusList").innerHTML = focus.map(f => `<article><h3><span class="ico">${ic(f[0])}</span>${f[1]}</h3><p>${f[2]}</p></article>`).join("");
 const ini = n => n.split(" ").filter(w => /^[A-Za-z]/.test(w)).slice(0, 2).map(w => w[0]).join("").toUpperCase();
-const RANK = ["President", "General Secretary", "Vice President", "Joint Secretary", "Assistant Joint Secretary", "Membership Secretary", "Treasurer", "Publication Secretary", "Public Relation Secretary", "Event Management Secretary", "Sergeant at arms", "Facilitator", "Executive", "Moderator"];
-const rank = p => { const i = RANK.indexOf(p); return i < 0 ? 50 : i; };
+const RANK = ["Moderator", "Chief Executive", "Executive", "President", "General Secretary", "Vice President", "Joint Secretary", "Assistant Joint Secretary", "Membership Management Secretary", "Treasurer", "Publication Secretary", "Public Relation Secretary", "Event Management Secretary", "Sergeant at arms", "Facilitator"];
+const rank = p => { p = String(p || "").trim(); let i = RANK.indexOf(p); if (i < 0 && /chief\s*executive/i.test(p)) i = RANK.indexOf("Chief Executive"); return i < 0 ? 50 : i; };
 const byRank = (a, b) => rank(a.post) - rank(b.post) || String(a.name).localeCompare(b.name);
 const defaults = () => [...CONFIG.panelists.map(p => ({ ...p, pop: true })), { id: "moderator", pid: "MOD", name: CONFIG.moderator, post: "Moderator", pop: true }];
 const committeeList = () => { const c = db.get("committee"); return c.length ? c : defaults(); };
@@ -209,6 +210,7 @@ R.register = pg => {
   <form id="regF" class="form"><div class="two"><label>Name<input name="name" required></label><label>Roll<input name="roll" inputmode="numeric" required></label></div>
   <div class="two"><label>Class<select name="cls" required><option value="">Select</option>${[6, 7, 8, 9, 10, 11, 12].map(c => `<option value="${c}">Class ${c}</option>`).join("")}</select></label><label>ID number (10 digits)<input name="sid" required inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="Exactly 10 digits"></label></div>
   <div class="two"><label>Mobile (WhatsApp)<input name="phone" type="tel" required></label><label>Email<input name="email" type="email" required></label></div>
+  <label>Date of birth<input name="birthDate" type="date" required max="${todayStr()}"></label>
   <label>Why do you want to join?<textarea name="why" rows="4" required placeholder="Write in detail"></textarea></label>
   <div class="two"><label>Department<select name="dept" required><option value="">Select</option>${Object.keys(CONFIG.depts).map(d => `<option>${d}</option>`).join("")}</select></label><label>Section (what you want to learn)<select name="learn" required disabled><option value="">Select department first</option></select></label></div>
   <div class="two"><label>Password<input name="pw" type="password" minlength="8" required></label><label>Confirm password<input name="pw2" type="password" required></label></div>
@@ -223,7 +225,7 @@ R.register = pg => {
     const btn = $("button.primary", f); btn.disabled = true; msg("#regMsg", "Please wait…"); authBusy = true;
     try {
       const cred = await createUserWithEmailAndPassword(auth, authEmail(d.sid), d.pw), id = cred.user.uid;
-      const base = { id, sid: d.sid, name: d.name.trim(), roll: d.roll.trim(), cls: d.cls, phone: d.phone.trim(), phone10: dg(d.phone), email: d.email, why: d.why.trim(), dept: d.dept, learn: d.learn, prog: [], at: Date.now() };
+      const base = { id, sid: d.sid, name: d.name.trim(), roll: d.roll.trim(), cls: d.cls, phone: d.phone.trim(), phone10: dg(d.phone), email: d.email, birthDate: d.birthDate, why: d.why.trim(), dept: d.dept, learn: d.learn, prog: [], at: Date.now() };
       let match = true;
       try { await setDoc(doc(fs, "members", id), { ...base, status: "approved", mid: d.sid, how: "list", decidedAt: Date.now(), decidedBy: "Member list" }); }
       catch (er) { match = false; await setDoc(doc(fs, "members", id), { ...base, status: "pending" }); }
@@ -232,6 +234,18 @@ R.register = pg => {
     } catch (er) { btn.disabled = false; msg("#regMsg", eMsg(er), "err"); }
     setTimeout(() => { authBusy = false; }, 900);
   };
+};
+// ===== Join SSACITC =====
+const JT={m:{n:"Member",b:[["Why you will be a member",["Learn coding, design and online safety with friends","Build real projects and show them on this site","Join workshops, contests and tech events"]],["How you can be a member",["Register online with your ID number","The panelists check your request","Log in to read club notices","Join sessions and keep learning"]],["Responsibilities",["Follow the club rules and respect everyone","Join sessions when you can","Use technology safely and honestly"]],["Benefits",["Certificates and recognition","A place on the club ranking","New friends and mentors"]]]}};
+R.joinus=pg=>{
+  const k=pg.dataset.k||"m",t=JT[k];
+  pg.innerHTML=`<header class="ph"><h2>Join SSACITC</h2><p class="lead">You want to be</p></header>
+  <div class="opts">${Object.keys(JT).map(x=>`<button type="button" class="opt ${x===k?"on":""}" data-k="${x}"><i></i>${JT[x].n}</button>`).join("")}</div>
+  ${t.b.map(b=>`<div class="jcard"><h3>${b[0]}</h3><ol>${b[1].map(x=>`<li>${x}</li>`).join("")}</ol></div>`).join("")}
+  <button type="button" class="btn primary jbtn" id="jgo">Join as ${t.n} <span data-ic="arrow"></span></button>`;
+  $$("[data-ic]",pg).forEach(el=>el.innerHTML=ic(el.dataset.ic));
+  $$(".opt",pg).forEach(b=>b.onclick=()=>{pg.dataset.k=b.dataset.k;R.joinus(pg);});
+  $("#jgo",pg).onclick=()=>go("register");
 };
 let loginMode = "login";
 R.login = pg => {
@@ -330,11 +344,13 @@ R["m-home"] = pg => {
 R["m-profile"] = pg => {
   const m = curM(), pr = m.prog || [], pct = Math.round(pr.length / CONFIG.steps.length * 100), save = fn => { const L = members(); fn(L.find(x => x.id === m.id)); db.set("members", L); R["m-profile"](pg); };
   pg.innerHTML = `<header class="ph"><h2>Profile</h2></header><div class="me"><label class="av big">${m.photo ? `<img src="${sImg(m.photo)}" alt="">` : ic("user")}<input type="file" accept="image/*" hidden id="phIn"><span class="cam">${ic("camera")}</span></label><h3>${esc(m.name)}</h3><p class="muted">ID ${esc(m.mid || "—")} · Class ${esc(m.cls)} · Roll ${esc(m.roll)}</p><p class="muted small">${esc(m.email)} · ${esc(m.phone)}</p>${m.at ? `<p class="muted small">Member since ${new Date(m.at).toLocaleDateString()}</p>` : ""}</div>
-  <div class="panel"><h3>My details</h3><dl class="kv"><dt>Name</dt><dd>${esc(m.name)}</dd><dt>ID number</dt><dd>${esc(m.sid)}</dd><dt>Class</dt><dd>${esc(m.cls)}</dd><dt>Roll</dt><dd>${esc(m.roll)}</dd><dt>Mobile</dt><dd>${esc(m.phone)}</dd><dt>Email</dt><dd>${esc(m.email)}</dd><dt>Department</dt><dd>${esc(deptOf(m))}</dd><dt>Section</dt><dd>${esc(m.learn)}</dd></dl><p class="muted small"><b>Why I joined:</b> ${esc(m.why)}</p></div>
+  <form id="mEdit" class="panel form"><h3>Edit profile</h3><p class="muted small">Update your contact details and birth date. Official ID, class, roll, department and performance are controlled by the club panel.</p><div class="two"><label>Name<input name="name" required maxlength="80" value="${esc(m.name)}"></label><label>Mobile<input name="phone" type="tel" required value="${esc(m.phone)}"></label></div><label>Email<input name="email" type="email" required value="${esc(m.email)}"></label><label>Date of birth<input name="birthDate" type="date" value="${esc(m.birthDate || "")}" max="${todayStr()}"></label><button class="btn primary">Save profile</button></form>
+  <div class="panel"><h3>Official details</h3><dl class="kv"><dt>ID number</dt><dd>${esc(m.sid)}</dd><dt>Class</dt><dd>${esc(m.cls)}</dd><dt>Roll</dt><dd>${esc(m.roll)}</dd><dt>Department</dt><dd>${esc(deptOf(m))}</dd><dt>Section</dt><dd>${esc(m.learn)}</dd></dl></div>
   <div class="panel"><h3>Badges</h3><p>${[["Registered", true], ["Photo added", !!m.photo], ["First step done", pr.length >= 1], ["Halfway there", pct >= 50], ["Path complete", pct === 100]].map(b => `<span class="chip ${b[1] ? "" : "off"}">${b[1] ? "✓ " : ""}${b[0]}</span>`).join(" ")}</p></div>
   <div class="panel"><h3>Progress: ${esc(m.learn)}</h3><div class="bar"><i style="width:${pct}%"></i></div><p class="muted small">${pct}% complete</p>${CONFIG.steps.map((s, i) => `<label class="chk"><input type="checkbox" data-i="${i}" ${pr.includes(i) ? "checked" : ""}> ${esc(s)}</label>`).join("")}</div>
   <button class="btn ghost" id="lo">${ic("logout")} Log out</button>`;
   $("#phIn").onchange = async e => { const f = e.target.files[0]; if (f) { const p = await img(f, 300); save(x => x.photo = p); } };
+  $("#mEdit").onsubmit = e => { e.preventDefault(); const d=Object.fromEntries(new FormData(e.target)); save(x=>{x.name=d.name.trim();x.phone=d.phone.trim();x.phone10=dg(d.phone);x.email=d.email.trim().toLowerCase();x.birthDate=d.birthDate;}); toast("Profile updated"); };
   $$("[data-i]", pg).forEach(c => c.onchange = () => save(x => { const i = +c.dataset.i, a = x.prog || []; x.prog = c.checked ? [...new Set([...a, i])] : a.filter(v => v !== i); }));
   $("#lo").onclick = logout;
 };
@@ -428,12 +444,12 @@ R["p-members"] = pg => {
   const draw = () => {
     const q = mq.toLowerCase().trim(), hit = (...f) => !q || f.join(" ").toLowerCase().includes(q);
     $("#mList").innerHTML = mTab === "reg"
-      ? (all.filter(m => (mDept === "all" || deptOf(m) === mDept) && hit(m.sid, m.name, m.roll, m.phone, m.email, "class " + m.cls)).map(m => `<div class="panel hist"><b>${esc(m.name)}</b> <span class="chip ${m.status}">${ST[m.status] || esc(m.status)}</span><small class="muted">ID ${esc(m.sid)} · Class ${esc(m.cls)} · Roll ${esc(m.roll)}<br>${esc(deptOf(m))} › ${esc(m.learn)}<br>${esc(m.phone)} · ${esc(m.email)}</small></div>`).join("") || '<p class="muted">No members found.</p>')
+      ? (all.filter(m => (mDept === "all" || deptOf(m) === mDept) && hit(m.sid, m.name, m.roll, m.phone, m.email, "class " + m.cls)).map(m => `<button class="nrow" data-open-member="${esc(m.id)}"><span><b>${esc(m.name)}</b> <span class="chip ${m.status}">${ST[m.status] || esc(m.status)}</span><small class="muted">ID ${esc(m.sid)} · Class ${esc(m.cls)} · Roll ${esc(m.roll)}<br>${esc(deptOf(m))} › ${esc(m.learn)}<br>${esc(m.phone)} · ${esc(m.email)}</small></span>${ic("arrow")}</button>`).join("") || '<p class="muted">No members found.</p>')
       : (notReg.filter(r => hit(r.id, r.name, r.roll, r.section, r.phone)).map(r => `<div class="panel hist"><b>${esc(r.name)}</b> <span class="chip off">Not registered</span><small class="muted">ID ${esc(r.id)} · Roll ${esc(r.roll)} · ${esc(r.section)} · ${esc(r.phone)}</small></div>`).join("") || '<p class="muted">Everyone in the list has registered.</p>');
   };
   draw();
   $("#mq").oninput = e => { mq = e.target.value; draw(); };
-  pg.onclick = e => { const t = e.target.closest("[data-t]"), f = e.target.closest("[data-f]"); if (t) { mTab = t.dataset.t; R["p-members"](pg); } else if (f) { mDept = f.dataset.f; R["p-members"](pg); } };
+  pg.onclick = e => { const t=e.target.closest("[data-t]"), f=e.target.closest("[data-f]"), o=e.target.closest("[data-open-member]"); if(o){memId=o.dataset.openMember;go("p-member");} else if(t){mTab=t.dataset.t;R["p-members"](pg);} else if(f){mDept=f.dataset.f;R["p-members"](pg);} };
 };
 R["p-roster"] = pg => {
   const L = db.get("roster"), q = rq.toLowerCase(), F = L.filter(r => !q || [r.id, r.name, r.roll, r.section, r.phone].join(" ").toLowerCase().includes(q)), reg = new Set(members().map(m => String(m.sid).toLowerCase()));
@@ -459,15 +475,15 @@ R["p-me"] = pg => {
   <h2>${esc(p.name)}</h2><p><span class="chip">${esc(p.post)}</span> <span class="chip alt">ID ${esc(p.pid || p.cid || "")}</span></p>
   <p class="muted bio">${mt.bio ? esc(mt.bio) : "Add a short bio so members know you."}</p></div>
   <div class="stats four"><div><b>${mine.length}</b><span>Posts</span></div><div><b>${likes}</b><span>Likes</span></div><div><b>${cms}</b><span>Comments</span></div><div><b>${appr}</b><span>Approved</span></div></div>
-  ${editP ? `<form id="eF" class="panel form"><h3>Edit profile</h3><label>Bio<textarea name="bio" rows="3" maxlength="160">${esc(mt.bio)}</textarea></label><div class="two"><label>Phone / WhatsApp<input name="phone" value="${esc(mt.phone)}"></label><label>Facebook link<input name="fb" value="${esc(mt.fb)}" placeholder="https://"></label></div><label>Skills (comma separated)<input name="skills" value="${esc(mt.skills)}" placeholder="Web, Python, Design"></label><div class="btns row"><button class="btn primary">Save</button><button type="button" class="btn ghost" id="eC">Cancel</button></div></form>`
-  : `<div class="panel"><div class="row3"><h3>Details</h3><button class="btn ghost sm" id="eB">Edit</button></div><dl class="kv"><dt>Role</dt><dd>${esc(p.post)}</dd><dt>Panelist ID</dt><dd>${esc(p.pid || p.cid || "")}</dd><dt>Phone</dt><dd>${esc(mt.phone || "—")}</dd><dt>Facebook</dt><dd>${mt.fb ? `<a class="lnk" href="${esc(mt.fb)}" target="_blank" rel="noopener">Open profile</a>` : "—"}</dd></dl>${skills.length ? `<p>${skills.map(x => `<span class="chip">${esc(x)}</span>`).join(" ")}</p>` : ""}</div>`}
+  ${editP ? `<form id="eF" class="panel form"><h3>Edit profile</h3><label>Bio<textarea name="bio" rows="3" maxlength="160">${esc(mt.bio)}</textarea></label><div class="two"><label>Phone / WhatsApp<input name="phone" value="${esc(mt.phone)}"></label><label>Facebook link<input name="fb" value="${esc(mt.fb)}" placeholder="https://"></label></div><div class="two"><label>Instagram link<input name="instagram" value="${esc(mt.instagram || "")}" placeholder="https://instagram.com/..."></label><label>YouTube link<input name="youtube" value="${esc(mt.youtube || "")}" placeholder="https://youtube.com/..."></label></div><div class="two"><label>X / Twitter link<input name="twitter" value="${esc(mt.twitter || "")}" placeholder="https://x.com/..."></label><label>Website<input name="website" value="${esc(mt.website || "")}" placeholder="https://"></label></div><label>Skills (comma separated)<input name="skills" value="${esc(mt.skills)}" placeholder="Web, Python, Design"></label><div class="btns row"><button class="btn primary">Save</button><button type="button" class="btn ghost" id="eC">Cancel</button></div></form>`
+  : `<div class="panel"><div class="row3"><h3>Details</h3><button class="btn ghost sm" id="eB">Edit</button></div><dl class="kv"><dt>Role</dt><dd>${esc(p.post)}</dd><dt>Panelist ID</dt><dd>${esc(p.pid || p.cid || "")}</dd><dt>Phone</dt><dd>${esc(mt.phone || "—")}</dd><dt>Social accounts</dt><dd class="social-links">${[["Facebook",mt.fb],["Instagram",mt.instagram],["YouTube",mt.youtube],["X / Twitter",mt.twitter],["Website",mt.website]].filter(x=>x[1] && okUrl(x[1])).map(x=>`<a class="lnk" href="${esc(x[1])}" target="_blank" rel="noopener">${x[0]}</a>`).join(" · ") || "—"}</dd></dl>${skills.length ? `<p>${skills.map(x => `<span class="chip">${esc(x)}</span>`).join(" ")}</p>` : ""}</div>`}
   <div class="panel"><h3>My work</h3><p class="muted">${ROLE[p.post] || "You help lead SSACITC."}</p>${dutyHtml(p)}</div>
   <div class="panel"><h3>My recent posts</h3>${mine.length ? mine.slice(-3).reverse().map(n => `<a class="mp" href="#p-feed"><b>${esc(n.title)}</b><small class="muted">${n.likes.length} likes · ${n.comments.length} comments · ${ago(n.at)}</small></a>`).join("") : '<p class="muted">You have not posted yet.</p>'}<div class="btns row"><a class="btn primary sm" href="#p-post">New notice</a></div></div>
   <div class="panel"><h3>Change password</h3><form id="pwF" class="cf"><input name="pw" type="password" minlength="8" placeholder="New password (min 8)" required><button class="btn ghost sm">Update</button></form></div>
   <button class="btn ghost" id="lo">${ic("logout")} Log out</button>`;
   $("#phIn").onchange = async e => { const f = e.target.files[0]; if (f) { save({ photo: await imgPng(f, 400), pop: false }); R["p-me"](pg); } };
   if (editP) {
-    $("#eF").onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)), fb = d.fb.trim(); save({ bio: d.bio.trim(), phone: d.phone.trim(), fb: /^https?:\/\//i.test(fb) ? fb : "", skills: d.skills.trim() }); editP = false; toast("Profile saved"); R["p-me"](pg); };
+    $("#eF").onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)), fb = d.fb.trim(); save({ bio: d.bio.trim(), phone: d.phone.trim(), fb: okUrl(fb) ? fb : "", instagram: okUrl(d.instagram) ? d.instagram.trim() : "", youtube: okUrl(d.youtube) ? d.youtube.trim() : "", twitter: okUrl(d.twitter) ? d.twitter.trim() : "", website: okUrl(d.website) ? d.website.trim() : "", skills: d.skills.trim() }); editP = false; toast("Profile saved"); R["p-me"](pg); };
     $("#eC").onclick = () => { editP = false; R["p-me"](pg); };
   } else $("#eB").onclick = () => { editP = true; R["p-me"](pg); };
   $("#pwF").onsubmit = async e => { e.preventDefault(); const f = e.target; if (!strongPw(f.pw.value)) return toast(PW_HINT); try { await updatePassword(auth.currentUser, f.pw.value); f.reset(); toast("Password updated"); } catch (er) { toast(er.code === "auth/requires-recent-login" ? "Please log out, log in again, then change it." : "Could not change it."); } };
@@ -514,7 +530,7 @@ R["p-depts"] = pg => {
 R["p-member"] = pg => {
   const m = members().find(x => x.id === memId);
   if (!m) { pg.innerHTML = '<p class="muted">Choose a member from Departments.</p><a class="btn primary" href="#p-depts">Departments</a>'; return; }
-  pg.innerHTML = `<header class="ph"><h2>${esc(m.name)}</h2><p class="lead">${esc(deptOf(m))} › ${esc(m.learn)}</p></header><div class="panel"><dl class="kv"><dt>ID</dt><dd>${esc(m.sid)}</dd><dt>Class / Roll</dt><dd>${esc(m.cls)} / ${esc(m.roll)}</dd><dt>Mobile</dt><dd>${esc(m.phone)}</dd><dt>Email</dt><dd>${esc(m.email)}</dd></dl><p class="muted small"><b>Why joined:</b> ${esc(m.why)}</p></div>
+  pg.innerHTML = `<header class="ph"><h2>${esc(m.name)}</h2><p class="lead">${esc(deptOf(m))} › ${esc(m.learn)}</p></header><div class="panel me">${m.photo ? `<img class="av big" src="${sImg(m.photo)}" alt="">` : `<div class="av big">${ic("user")}</div>`}<h3>${esc(m.name)}</h3><p class="muted">Member profile · ${esc(m.status)}</p></div><div class="panel"><dl class="kv"><dt>ID</dt><dd>${esc(m.sid)}</dd><dt>Class / Roll</dt><dd>${esc(m.cls)} / ${esc(m.roll)}</dd><dt>Mobile</dt><dd>${esc(m.phone)}</dd><dt>Email</dt><dd>${esc(m.email)}</dd><dt>Date of birth</dt><dd>${esc(m.birthDate || "Not provided")}</dd></dl><p class="muted small"><b>Why joined:</b> ${esc(m.why)}</p></div>
   <form id="rcF" class="panel form"><h3>Add record</h3><label>Type<select name="kind">${[["attendance", "Attendance", "attendance"], ["test", "Test", "progress"], ["task", "Task", "progress"], ["course", "Course", "progress"], ["fee", "Fee", "fee"]].filter(k => can(k[2])).map(k => `<option value="${k[0]}">${k[1]}</option>`).join("")}</select></label><label>Title<input name="title" required placeholder="Date, test, task, course or month"></label><div class="two"><label>Score / amount<input name="v"></label><label>Out of (tests)<input name="x" inputmode="numeric" placeholder="100"></label></div><label>Status<select name="st"><option value="1">Present / Done / Paid / Completed</option><option value="0">Absent / Pending / Due / Ongoing</option></select></label><button class="btn primary">Add</button></form>${recHtml(recsOf(m.id), true, true)}<a class="btn ghost" href="#p-depts">Back to departments</a>`;
   $("#rcF").onsubmit = e => { e.preventDefault(); if (!$("[name=kind]", e.target).value) return; const d = Object.fromEntries(new FormData(e.target)), ok = d.st === "1", r = { id: uid(), sid: m.id, kind: d.kind, title: d.title.trim(), at: Date.now(), by: curP().name };
     if (d.kind === "attendance") r.ok = ok; else if (d.kind === "test") { r.score = +d.v || 0; r.max = +d.x || 100; } else if (d.kind === "task") r.done = ok; else if (d.kind === "course") r.status = ok ? "Completed" : "Ongoing"; else { r.amount = d.v; r.paid = ok; }
@@ -543,21 +559,22 @@ const amt = r => parseFloat(String(r.amount || "").replace(/[^\d.]/g, "")) || 0;
 const taka = n => "৳" + Math.round(n).toLocaleString("en-US");
 const todayStr = () => new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const byName = (a, b) => String(a.name).localeCompare(String(b.name));
-const grp = p => p.group || (p.post === "Moderator" ? "teacher" : p.post === "Executive" ? "executive" : "organizer");
+const grp = p => p.group || (p.post === "Moderator" ? "teacher" : /^(chief )?executive/i.test(p.post) ? "executive" : "organizer");
 const GORD = { teacher: 0, executive: 1, organizer: 2 };
 const GNAME = { teacher: "Teacher", executive: "Executive", organizer: "Organizer" };
 
 // ---------- community: teachers, executives, organizers ----------
-R.committee = () => {
-  const all = committeeList().slice().sort(byRank), by = g => all.filter(p => grp(p) === g);
-  const card = (z, d, term) => p => `<div class="mem card s${z}">${popPh(p, d, true)}<h3>${esc(p.name)}</h3><p>${esc(p.post)}</p>${term && p.term ? `<small class="term">${esc(p.term)}</small>` : ""}</div>`;
-  const T = by("teacher"), E = by("executive"), O = by("organizer"), cur = O.filter(p => !p.old), old = O.filter(p => p.old);
-  const pres = cur.filter(p => p.post === "President"), gs = cur.filter(p => p.post === "General Secretary"), rest = cur.filter(p => p.post !== "President" && p.post !== "General Secretary");
-  $("#comList").innerHTML = `<h3 class="ptitle">Teachers</h3>${T.length ? `<div class="c3">${T.map(card(88, 84)).join("")}</div>` : '<p class="muted">Teachers (moderators) will be added soon.</p>'}
-  <h3 class="ptitle">Executive</h3>${E.length ? `<div class="c3">${E.map(card(88, 84)).join("")}</div>` : '<p class="muted">Executives will be added soon.</p>'}
-  <h3 class="ptitle">Organizers · Current panel</h3><div class="c1">${pres.map(card(170, 120, 1)).join("")}</div><div class="c2">${gs.map(card(124, 104, 1)).join("")}</div><div class="c3">${rest.map(card(88, 84, 1)).join("")}</div>${cur.length ? "" : '<p class="muted">The current panel will be added soon.</p>'}
-  <h3 class="ptitle">Organizers · Old panel</h3>${old.length ? `<div class="c3 old">${old.map(card(88, 84, 1)).join("")}</div>` : '<p class="muted">Past panelists will be added here.</p>'}`;
+const bigCard = p => `<div class="pcard">${popPh(p, 210, true)}<h3>${esc(p.name)}</h3><span class="role">${esc(p.post)}</span>${p.term ? `<small class="term">${esc(p.term)}</small>` : ""}</div>`;
+const panelPage = (pg, title, lead, groups) => {
+  const all = committeeList().slice().sort(byRank).filter(p => groups.includes(grp(p)));
+  const cur = all.filter(p => !p.old), old = all.filter(p => p.old), grid = (L, c) => `<div class="pgrid${c ? " old" : ""}">${L.map(bigCard).join("")}</div>`;
+  pg.innerHTML = `<header class="ph"><h2>${title}</h2><p class="lead">${lead}</p></header>` + (all.length
+    ? (cur.length ? grid(cur) : "") + (old.length ? `<h3 class="ptitle">Old panel</h3>${grid(old, 1)}` : "")
+    : '<p class="muted">Members will be added here soon.</p>');
 };
+R.teachers = pg => panelPage(pg, "Teachers’ Panel", "Our teachers and moderators.", ["teacher"]);
+R.executive = pg => panelPage(pg, "Executive Panel", "Our executives and chief executive.", ["executive"]);
+R.organizing = pg => panelPage(pg, "Organizing Panel", "The organizers who run SSACITC.", ["organizer"]);
 R["p-committee"] = pg => {
   const C = db.get("committee").sort((a, b) => (GORD[grp(a)] - GORD[grp(b)]) || (!!a.old - !!b.old) || byRank(a, b)), S = db.get("staff"), sf = id => S.find(x => x.cid === id) || {};
   const form = p => { const g = p ? grp(p) : "organizer", pm = p ? (sf(p.id).perms || (g === "organizer" ? PERM_DEF[p.post] || [] : [])) : [];
@@ -625,29 +642,19 @@ async function uploadVideo(file, onp) {
 const VPG = [["about", "About page"], ["help", "Help (Contact page)"], ["contact", "Contact page"], ["events", "Activities page"], ["projects", "Projects page"], ["gallery", "Gallery page"]];
 R["p-videos"] = pg => {
   const L = db.get("videos").sort((a, b) => b.at - a.at); let th = "";
-  pg.innerHTML = `<header class="ph"><h2>Videos</h2><p class="lead">Add a video by link (YouTube or a direct video link)${authState.admin ? " or upload one from your device" : ""}. Choose the page that shows it. The thumbnail always shows, and the video plays on the same page.</p></header>
+  pg.innerHTML = `<header class="ph"><h2>Videos</h2><p class="lead">Add a video by link (YouTube or a direct video link). Choose the page that shows it. The thumbnail always shows, and the video plays on the same page.</p></header>
   <form id="vF" class="panel form"><label>Title<input name="title" required maxlength="100"></label><label>Description<textarea name="desc" rows="3" maxlength="400"></textarea></label><label>Show on<select name="page">${VPG.map(p => `<option value="${p[0]}">${p[1]}</option>`).join("")}</select></label>
-  <label>Source<select name="src" id="vSrc"><option value="link">Link (YouTube or video URL)</option>${authState.admin ? '<option value="file">Upload from device</option>' : ""}</select></label>
-  <label id="vUrlL">Video link<input name="url" placeholder="https://"></label><label id="vFileL" hidden>Video file (max 300 MB)<input type="file" accept="video/*" id="vFile"></label>
+  <label>Video link (YouTube or direct HTTPS URL)<input name="url" type="url" placeholder="https://" required></label>
   <label class="file">${ic("camera")} Thumbnail image (needed for direct links; optional for YouTube and uploads)<input type="file" accept="image/*" hidden id="vTh"></label><img id="vThv" class="prev" hidden alt="">
   <button class="btn primary">Add video</button><p id="vMsg"></p></form>
   <h3 class="sh">All videos (${L.length})</h3>${L.map(v => `<div class="row2 lrow"><span class="lp"><img class="vt" src="${thumbOf(v)}" alt=""><span><b>${esc(v.title)}</b><br><small class="muted">${esc((VPG.find(p => p[0] === v.page) || [0, v.page])[1])} · ${v.kind === "yt" ? "YouTube" : v.kind === "file" ? "Uploaded" : "Link"}</small></span></span><button data-d="${esc(v.id)}">Delete</button></div>`).join("") || '<p class="muted">No videos yet.</p>'}`;
-  $("#vSrc").onchange = e => { $("#vUrlL").hidden = e.target.value !== "link"; $("#vFileL").hidden = e.target.value !== "file"; };
   $("#vTh").onchange = async e => { const f = e.target.files[0]; if (!f) return; th = await img(f, 640); const v = $("#vThv"); v.src = th; v.hidden = false; };
   $("#vF").onsubmit = async e => {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)), btn = $("button.primary", e.target); btn.disabled = true; msg("#vMsg", "Please wait…");
     const v = { id: uid(), title: d.title.trim(), desc: (d.desc || "").trim(), page: VPG.some(p => p[0] === d.page) ? d.page : "about", at: Date.now(), by: curP().name };
     try {
-      if (d.src === "file") {
-        const f = $("#vFile").files[0]; if (!f || !/^video\//.test(f.type)) throw new Error("Choose a video file.");
-        if (f.size > 300 * 1048576) throw new Error("The video must be under 300 MB.");
-        v.kind = "file"; v.thumb = th; if (!v.thumb) { const u = URL.createObjectURL(f); try { v.thumb = await frameOf(u); } catch (er) { v.thumb = ""; } URL.revokeObjectURL(u); }
-        if (!v.thumb) throw new Error("Could not make a thumbnail. Please choose a thumbnail image.");
-        v.url = await uploadVideo(f, p => msg("#vMsg", "Uploading " + p + "%"));
-      } else {
-        const u = d.url.trim(); if (!okUrl(u)) throw new Error("The link must start with https://");
-        const y = ytId(u); v.url = u; if (y) { v.kind = "yt"; v.yt = y; } else { v.kind = "link"; v.thumb = th; if (!v.thumb) { try { v.thumb = await frameOf(u, true); } catch (er) { v.thumb = ""; } } if (!v.thumb) throw new Error("Please choose a thumbnail image for this link."); }
-      }
+      const u = d.url.trim(); if (!okUrl(u)) throw new Error("The link must start with https://");
+      const y = ytId(u); v.url = u; if (y) { v.kind = "yt"; v.yt = y; } else { v.kind = "link"; v.thumb = th; if (!v.thumb) { try { v.thumb = await frameOf(u, true); } catch (er) { v.thumb = ""; } } if (!v.thumb) throw new Error("Please choose a thumbnail image for this link."); }
       const A = db.get("videos"); A.push(v); db.set("videos", A); toast("Video added"); R["p-videos"](pg);
     } catch (er) { btn.disabled = false; msg("#vMsg", er.code === "storage/unauthorized" ? "Upload is not allowed. Publish storage.rules in Firebase." : er.message || "Could not add the video.", "err"); }
   };
@@ -706,7 +713,7 @@ R["p-qa"] = pg => {
 
 // ---------- member: attendance and fees pages ----------
 const memStats = m => { const L = recsOf(m.id), a = L.filter(r => r.kind === "attendance"), f = L.filter(r => r.kind === "fee"), p = perf(L); return `<div class="stats"><div><b>${a.length ? Math.round(a.filter(r => r.ok).length / a.length * 100) + "%" : "—"}</b><span>Attendance</span></div><div><b>${taka(f.filter(r => !r.paid).reduce((s, r) => s + amt(r), 0))}</b><span>Fee due</span></div><div><b>${p === null ? "—" : p + "%"}</b><span>Performance</span></div></div>`; };
-const mCards = [["m-attend", "check", "Attendance", "Your presence, month by month"], ["m-fees", "cash", "Fees", "What you paid and what is due"], ["m-record", "file", "My record", "Tests, tasks and courses"], ["m-dept", "globe", "Department", "Updates and ranking"], ["m-notices", "file", "Notices", "Official club notices"], ["m-feed", "feed", "Club feed", "News from the panelists"], ["ranking", "trophy", "Ranking", "Top members by department"], ["m-profile", "user", "My profile", "Photo, progress and badges"], ["m-about", "globe", "About SSACITC", "Mission, vision and focus"], ["contact", "help", "Help & contact", "Ask a question"]];
+const mCards = [["attendance-list", "file", "Attendance list", "Club session attendance records"], ["m-attend", "check", "Attendance", "Your presence, month by month"], ["m-fees", "cash", "Fees", "What you paid and what is due"], ["m-record", "file", "My record", "Tests, tasks and courses"], ["m-dept", "globe", "Department", "Updates and ranking"], ["m-notices", "file", "Notices", "Official club notices"], ["m-feed", "feed", "Club feed", "News from the panelists"], ["ranking", "trophy", "Ranking", "Top members by department"], ["m-profile", "user", "My profile", "Photo, progress and badges"], ["m-about", "globe", "About SSACITC", "Mission, vision and focus"], ["contact", "help", "Help & contact", "Ask a question"]];
 R["m-attend"] = pg => {
   const m = curM(), A = recsOf(m.id).filter(r => r.kind === "attendance"), pre = A.filter(r => r.ok).length, pct = A.length ? Math.round(pre / A.length * 100) : null, by = {};
   A.forEach(r => { const k = (r.date || new Date(r.at).toISOString().slice(0, 10)).slice(0, 7); (by[k] = by[k] || []).push(r); });
@@ -719,6 +726,14 @@ R["m-fees"] = pg => {
   pg.innerHTML = `<header class="ph"><h2>My fees</h2><p class="lead">Your club fees, set by the treasurer. Pay the due amount to a panelist and ask them to mark it paid.</p></header>
   <div class="stats"><div><b>${taka(paid)}</b><span>Paid</span></div><div><b>${taka(due)}</b><span>Due</span></div><div><b>${F.filter(r => !r.paid).length}</b><span>Months due</span></div></div>
   ${F.map(r => `<div class="panel hist"><b>${monthLabel(r.title)}</b> <span class="chip ${r.paid ? "approved" : "rejected"}">${r.paid ? "Paid" : "Due"}</span><small class="muted">Amount: ${esc(r.amount || "—")}${r.paid && r.paidAt ? " · paid " + new Date(r.paidAt).toLocaleDateString("en-GB") : ""}${r.by ? " · set by " + esc(r.by) : ""}</small></div>`).join("") || '<p class="muted">No fee has been set for you yet.</p>'}`;
+};
+
+
+// Shared attendance list for signed-in members and panelists
+R["attendance-list"] = pg => {
+ const L=db.get("records").filter(r=>r.kind==="attendance").sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))||b.at-a.at), groups={};
+ L.forEach(r=>{const k=r.date||new Date(r.at).toISOString().slice(0,10);(groups[k] ||= []).push(r);});
+ pg.innerHTML=`<header class="ph"><h2>Attendance list</h2><p class="lead">Attendance records published by the club panel.</p></header>${Object.keys(groups).map(date=>`<div class="panel"><h3>${fdate(date)}</h3>${groups[date].map(r=>{const m=members().find(x=>x.id===r.sid);return `<div class="row2"><span><b>${esc(m?.name||"Member")}</b><small class="muted">ID ${esc(m?.sid||"—")} · ${esc(r.label||r.title||"Club session")}</small></span><span class="chip ${r.ok?"approved":"rejected"}">${r.ok?"Present":"Absent"}</span></div>`}).join("")}</div>`).join("")||`<p class="muted">No attendance records have been published yet.</p>`}`;
 };
 
 // ---------- panelist: bulk attendance, fees, ranking ----------
@@ -747,12 +762,12 @@ R["p-fees"] = pg => {
   const sum = f => recs.filter(f).reduce((s, r) => s + amt(r), 0);
   pg.innerHTML = `<header class="ph"><h2>Fees</h2><p class="lead">Choose a month, set Due or Paid for each member and save. Leave “—” if no fee applies.</p></header>
   <div class="stats"><div><b>${taka(sum(r => r.paid))}</b><span>Collected</span></div><div><b>${taka(sum(r => !r.paid))}</b><span>Still due</span></div><div><b>${recs.filter(r => r.paid).length}/${recs.length}</b><span>Paid</span></div></div>
-  <form id="fF" class="panel form"><div class="two"><label>Month<input type="month" name="month" value="${feMonth}" required></label><label>Department${deptSel(feDept, "dept")}</label></div><label>Default amount (৳)<input name="amount" inputmode="numeric" maxlength="10" placeholder="e.g. 50"></label>
+  <form id="feeF" class="panel form"><div class="two"><label>Month<input type="month" name="month" value="${feMonth}" required></label><label>Department${deptSel(feDept, "dept")}</label></div><label>Default amount (৳)<input name="amount" inputmode="numeric" maxlength="10" placeholder="e.g. 50"></label>
   ${ms.map(m => { const c = cur(m.id), st = c ? (c.paid ? "paid" : "due") : ""; return `<div class="row2"><span><b>${esc(m.name)}</b><br><small class="muted">ID ${esc(m.sid)} · Class ${esc(m.cls)}</small></span><span class="seg"><select name="f_${esc(m.id)}"><option value="">—</option><option value="due" ${st === "due" ? "selected" : ""}>Due</option><option value="paid" ${st === "paid" ? "selected" : ""}>Paid</option></select><input class="sc" name="a_${esc(m.id)}" maxlength="10" inputmode="numeric" value="${esc(c ? c.amount : "")}" placeholder="amount"></span></div>`; }).join("") || '<p class="muted">No members found.</p>'}
   <button class="btn primary">Save fees</button></form>`;
   $("[name=month]", pg).onchange = e => { feMonth = e.target.value || todayStr().slice(0, 7); R["p-fees"](pg); };
   $("[name=dept]", pg).onchange = e => { feDept = e.target.value; R["p-fees"](pg); };
-  $("#fF").onsubmit = e => {
+  $("#feeF").onsubmit = e => {
     e.preventDefault(); const fd = new FormData(e.target), L = db.get("records"), me = curP();
     ms.forEach(m => {
       const st = fd.get("f_" + m.id), ex = cur(m.id), a = String(fd.get("a_" + m.id) || fd.get("amount") || "").trim(), i0 = ex ? L.findIndex(x => x.id === ex.id) : -1;
@@ -779,16 +794,16 @@ R["p-rank"] = pg => {
 const QACT = [["p-post", "plus", "Notice & Post", "Publish a notice or a post", ["notice"]], ["p-attend", "check", "Attendance", "Mark who attended", ["attendance"]], ["p-fees", "cash", "Fees", "Set and track fees", ["fee"]], ["p-requests", "comment", "Requests", "", ["members"]], ["p-roster", "useradd", "Add members", "", ["members"]], ["p-depts", "globe", "Members & records", "Tests, tasks and courses", ["members", "progress", "attendance", "fee"]], ["p-rank", "trophy", "Ranking", "Set member scores", ["ranking"]], ["p-qa", "help", "Questions", "Answer Contact page questions", ["qa"]], ["p-videos", "video", "Videos", "Add or remove videos", ["videos"]], ["p-projects", "file", "Projects", "Add or remove projects", ["projects"]], ["p-gallery", "img", "Gallery", "Add or delete photos", ["gallery"]], ["p-members", "search", "All members", "Check every ID and status", ["members"]], ["p-committee", "user", "Community", "Teachers, executives, organizers and access", ["admin"]], ["p-feed", "feed", "Feed", "See likes and comments", []], ["p-me", "user", "My profile", "Photo, bio and my work", []]];
 const qactHtml = pend => QACT.filter(a => !a[4].length || a[4].some(k => k === "admin" ? authState.admin : can(k))).map(a => `<a href="#${a[0]}">${ic(a[1])}<b>${a[2]}</b><small>${a[0] === "p-requests" ? pend + " waiting for review" : a[0] === "p-roster" ? db.get("roster").length + " in the member list" : a[3]}</small></a>`).join("");
 const PGP = { "p-post": ["notice"], "p-requests": ["members"], "p-roster": ["members"], "p-members": ["members"], "p-attend": ["attendance"], "p-fees": ["fee"], "p-rank": ["ranking"], "p-qa": ["qa"], "p-videos": ["videos"], "p-projects": ["projects"], "p-gallery": ["gallery"], "p-depts": ["members", "progress", "attendance", "fee"], "p-member": ["members", "progress", "attendance", "fee"] };
-const PTABS = [["p-home", "Home"], ["p-post", "Notice & Post", ["notice"]], ["p-feed", "Feed"], ["p-requests", "Requests", ["members"]], ["p-attend", "Attendance", ["attendance"]], ["p-fees", "Fees", ["fee"]], ["p-depts", "Members & records", PGP["p-depts"]], ["p-rank", "Ranking", ["ranking"]], ["p-qa", "Questions", ["qa"]], ["p-videos", "Videos", ["videos"]], ["p-projects", "Projects", ["projects"]], ["p-gallery", "Gallery", ["gallery"]], ["p-roster", "Add members", ["members"]], ["p-members", "All members", ["members"]], ["p-committee", "Community", "admin"], ["p-record", "My record"], ["p-me", "My profile"], ["p-about", "About SSACITC"]];
+const PTABS = [["p-home", "Home"], ["attendance-list", "Attendance list"], ["p-post", "Notice & Post", ["notice"]], ["p-feed", "Feed"], ["p-requests", "Requests", ["members"]], ["p-attend", "Attendance", ["attendance"]], ["p-fees", "Fees", ["fee"]], ["p-depts", "Members & records", PGP["p-depts"]], ["p-rank", "Ranking", ["ranking"]], ["p-qa", "Questions", ["qa"]], ["p-videos", "Videos", ["videos"]], ["p-projects", "Projects", ["projects"]], ["p-gallery", "Gallery", ["gallery"]], ["p-roster", "Add members", ["members"]], ["p-members", "All members", ["members"]], ["p-committee", "Community", "admin"], ["p-record", "My record"], ["p-me", "My profile"], ["p-about", "About SSACITC"]];
 
 // ---------- menu, router, back button ----------
 $("#menuBtn").onclick = () => { const o = $("#nav").classList.toggle("open"); $("#menuBtn").setAttribute("aria-expanded", o); };
 const pages = $$("main>section"), stack = [];
-const tabs = { m: [["m-home", "Home"], ["m-attend", "Attendance"], ["m-fees", "Fees"], ["m-dept", "Department"], ["m-record", "My record"], ["m-feed", "Feed"], ["m-notices", "Notices"], ["m-profile", "Profile"], ["m-about", "About SSACITC"]] };
+const tabs = { m: [["m-home", "Home"], ["attendance-list", "Attendance list"], ["m-attend", "Attendance"], ["m-fees", "Fees"], ["m-dept", "Department"], ["m-record", "My record"], ["m-feed", "Feed"], ["m-notices", "Notices"], ["m-profile", "Profile"], ["m-about", "About SSACITC"]] };
 const menuFor = r => r === "m" ? tabs.m : PTABS.filter(t => !t[2] || (t[2] === "admin" ? authState.admin : t[2].some(can)));
 const bn = [["m-home", "home", "Home"], ["m-attend", "check", "Attend"], ["m-fees", "cash", "Fees"], ["m-feed", "feed", "Feed"], ["m-profile", "user", "Profile"]];
 function route() {
-  let id = decodeURIComponent(location.hash.slice(1)) || "home"; const s = session();
+  let id = decodeURIComponent(location.hash.slice(1)) || "home"; const s = session(); if (id === "committee") id = "organizing";
   if (/^[mp]-/.test(id) && (!s || s.role !== id[0])) return go(s ? s.role + "-home" : "login");
   if (id === "p-committee" && !authState.admin) return go(s ? "p-home" : "login");
   if (PGP[id] && !PGP[id].some(can)) return go("p-home");
@@ -804,14 +819,17 @@ function route() {
   const pend = members().filter(m => m.status === "pending").length;
   $("#kebab").hidden = !app; $("#kmenu").hidden = true;
   if (app) $("#kmenu").innerHTML = menuFor(s.role).map(b => `<a href="#${b[0]}" class="${b[0] === id ? "on" : ""}">${b[1]}${b[0] === "p-requests" && pend ? `<b>${pend}</b>` : ""}</a>`).join("") + `<button id="kout">Log out</button>`;
-  $("#acts").innerHTML = s ? `<a href="#${s.role}-home">My account</a>` : (regOpen() ? `<a href="#register">Registration</a>` : "") + `<a href="#login">Log in</a>`;
-  $$("#nav>a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + id));
+  $("#acts").innerHTML = s ? `<a href="#${s.role}-home">My account</a>` : (regOpen() ? `<a href="#joinus">Join SSACITC</a>` : "") + `<a href="#login">Log in</a>`;
+  $$("#nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + id));
+  $("#dd").classList.remove("open"); $("#ddb").setAttribute("aria-expanded", "false");
+  $("#ddb").classList.toggle("on", ["teachers", "executive", "organizing"].includes(id));
   $("#nav").classList.remove("open"); window.scrollTo(0, 0);
 }
 $("#backBtn").onclick = () => { stack.pop(); const s = session(); go(stack.pop() || (s ? s.role + "-home" : "home")); };
+$("#ddb").onclick = e => { e.stopPropagation(); const o = $("#dd").classList.toggle("open"); $("#ddb").setAttribute("aria-expanded", o); };
 $("#kebab").onclick = e => { e.stopPropagation(); const k = $("#kmenu"); k.hidden = !k.hidden; };
 $("#kmenu").onclick = e => { if (e.target.id === "kout") logout(); };
-document.addEventListener("click", () => { $("#kmenu").hidden = true; });
+document.addEventListener("click", e => { $("#kmenu").hidden = true; if (!e.target.closest("#dd")) { $("#dd").classList.remove("open"); $("#ddb").setAttribute("aria-expanded", "false"); } });
 addEventListener("hashchange", () => { if (authState.ready) route(); });
 
 // ---------- live data + sign-in state ----------
@@ -819,7 +837,7 @@ let unsubs = [];
 const sub = (k, q) => unsubs.push(onSnapshot(q, snap => { cache[k] = snap.docs.map(d => ({ ...d.data(), id: d.id })); refresh(); }, e => console.warn(k, e.code)));
 const subStaff = () => { sub("members", collection(fs, "members")); if (can("members")) sub("roster", collection(fs, "roster")); sub("notices", collection(fs, "notices")); sub("formal", collection(fs, "formal")); sub("notifs", query(collection(fs, "notifs"), where("to", "==", "p"))); sub("records", collection(fs, "records")); sub("dposts", collection(fs, "dposts")); if (can("qa")) sub("qall", collection(fs, "questions")); };
 PUB.forEach(k => onSnapshot(k === "qa" ? query(collection(fs, "questions"), where("answered", "==", true)) : collection(fs, k), snap => { cache[k] = snap.docs.map(d => ({ ...d.data(), id: d.id })); if (k === "settings") { const a = $("main>section.active"); if (a && a.id === "register" && regShown !== regOpen()) R.register(a); } refresh(); }, e => console.warn(k, e.code)));
-const LIVE = ["home", "committee", "gallery", "p-home", "m-home", "m-profile", "m-feed", "p-feed", "m-notices", "notices", "p-requests", "p-roster", "p-members", "p-me", "ranking", "m-dept", "m-record", "p-depts", "p-member", "p-record", "contact", "projects", "p-qa", "m-attend", "m-fees", "p-videos", "p-projects"];
+const LIVE = ["home", "teachers", "executive", "organizing", "gallery", "p-home", "m-home", "m-profile", "m-feed", "p-feed", "m-notices", "notices", "p-requests", "p-roster", "p-members", "p-me", "ranking", "m-dept", "m-record", "p-depts", "p-member", "p-record", "contact", "projects", "p-qa", "m-attend", "m-fees", "p-videos", "p-projects", "joinus"];
 function refresh(full) {
   if (!authState.ready || authBusy) return;
   paintAll();
