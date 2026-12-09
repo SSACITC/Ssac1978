@@ -1,23 +1,24 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // ---------- helpers ----------
     function signedIn() { return request.auth != null; }
     function email() { return request.auth.token.email.lower(); }
-    function isAdmin() { return signedIn() && request.auth.token.email != null && email() == 'vlogselectroshial@gmail.com'; }
+    function isAdmin() { return signedIn() && request.auth.token.email != null && request.auth.token.email_verified == true && email() == 'vlogselectroshial@gmail.com'; }
     function staffPath() { return /databases/$(database)/documents/staff/$(email()); }
-    // a panelist must have a verified email and a staff record made by the admin
     function isPanelist() {
-      return isAdmin() || (signedIn() && request.auth.token.email != null
-        && request.auth.token.email_verified == true && exists(staffPath()));
+      return isAdmin() || (signedIn() && request.auth.token.email != null && exists(staffPath())
+        && (request.auth.token.email_verified == true
+          || (('uid' in get(staffPath()).data) && get(staffPath()).data.uid == request.auth.uid)));
     }
     function perms() { return 'perms' in get(staffPath()).data ? get(staffPath()).data.perms : []; }
     function has(p) { return isAdmin() || (isPanelist() && perms().hasAny(['all', p])); }
     function isMember() {
-      return signedIn()
-        && exists(/databases/$(database)/documents/members/$(request.auth.uid))
+      return signedIn() && exists(/databases/$(database)/documents/members/$(request.auth.uid))
         && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.status == 'approved';
+    }
+    function isApplicant() {
+      return signedIn() && exists(/databases/$(database)/documents/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.status in ['pending','approved'];
     }
     function onlyKeys(k) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(k); }
     function rosterMatch(d) {
@@ -33,21 +34,21 @@ service cloud.firestore {
         || ((k == 'test' || k == 'task' || k == 'course') && has('progress'));
     }
 
-    // ---------- public pages ----------
+    // Public panel profile fields. Login credentials and permissions remain in /staff.
     match /committee/{cid} {
       allow read: if true;
       allow create, delete: if isAdmin();
       allow update: if isAdmin() || (isPanelist()
         && get(staffPath()).data.cid == cid
-        && onlyKeys(['photo', 'bio', 'phone', 'fb', 'ig', 'yt', 'tw', 'skills', 'pop']));
+        && onlyKeys(['photo','bio','contribution','email','phone','fb','ig','yt','tw','skills','pop']));
     }
-    match /gallery/{id}  { allow read: if true; allow write: if has('gallery'); }
-    match /videos/{id}   { allow read: if true; allow write: if has('videos'); }
+    match /gallery/{id} { allow read: if true; allow write: if has('gallery'); }
+    match /videos/{id} { allow read: if true; allow write: if has('videos'); }
     match /projects/{id} { allow read: if true; allow write: if has('projects'); }
-    match /rank/{id}     { allow read: if true; allow write: if isPanelist(); }
+    match /rank/{id} { allow read: if true; allow write: if has('ranking'); }
     match /settings/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /privateSettings/{id} { allow read, write: if isAdmin(); }
 
-    // ---------- questions from the Contact page ----------
     match /questions/{id} {
       allow read: if resource.data.answered == true || has('qa');
       allow create: if request.resource.data.answered == false
@@ -55,14 +56,11 @@ service cloud.firestore {
         && request.resource.data.name is string && request.resource.data.name.size() <= 80;
       allow update, delete: if has('qa');
     }
-
-    // ---------- panelists (the admin gives each one an email and permissions) ----------
     match /staff/{k} {
       allow read: if isAdmin() || (signedIn() && request.auth.token.email != null && email() == k);
       allow write: if isAdmin();
     }
 
-    // ---------- members ----------
     match /members/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isPanelist());
       allow create: if signedIn() && request.auth.uid == uid
@@ -74,9 +72,8 @@ service cloud.firestore {
         && (request.resource.data.status == 'pending'
           || (request.resource.data.status == 'approved' && rosterMatch(request.resource.data)))
         && regOpen();
-      // a member can edit only their own profile details (never status, qr, performance or ID)
       allow update: if has('members') || (signedIn() && request.auth.uid == uid
-        && onlyKeys(['photo', 'prog', 'phone', 'phone10', 'email', 'birth', 'bio', 'fb', 'ig', 'yt', 'tw']));
+        && onlyKeys(['photo','prog','phone','phone10','email','birth','bio','fb','ig','yt','tw']));
       allow delete: if has('members');
     }
     match /roster/{id} {
@@ -84,35 +81,64 @@ service cloud.firestore {
       allow create: if has('members') && request.resource.data.id is string && request.resource.data.id.matches('^[0-9]{10}$');
     }
 
-    // ---------- posts, notices, notifications ----------
+    // Applications are private to their applicant and the Admin. Only Admin can decide.
+    match /applications/{id} {
+      allow create: if signedIn() && !isAdmin()
+        && request.resource.data.applicantUid == request.auth.uid
+        && request.resource.data.authEmail is string
+        && request.resource.data.authEmail.lower() == request.auth.token.email.lower()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.type in ['panelist','higher_position','leave']
+        && request.resource.data.applicantName is string
+        && request.resource.data.applicantName.size() <= 80
+        && request.resource.data.applicantRole in ['member','panelist']
+        && request.resource.data.applicantEmail is string
+        && request.resource.data.applicantEmail.size() <= 254
+        && request.resource.data.reason is string
+        && request.resource.data.reason.size() <= 1200
+        && request.resource.data.createdAt is int
+        && ((request.resource.data.type == 'leave' || request.resource.data.type == 'higher_position')
+          ? (isPanelist() && request.resource.data.applicantRole == 'panelist' && request.resource.data.committeeId == get(staffPath()).data.cid)
+          : ((isMember() && request.resource.data.applicantRole == 'member' && request.resource.data.committeeId == '')
+             || (isPanelist() && request.resource.data.applicantRole == 'panelist' && request.resource.data.committeeId == get(staffPath()).data.cid)))
+        && (request.resource.data.type == 'leave'
+          ? (request.resource.data.leaveFrom is string && request.resource.data.leaveTo is string)
+          : (request.resource.data.requestedPost is string && request.resource.data.requestedPost in ['President','General Secretary','Vice President','Joint Secretary','Assistant Joint Secretary','Membership Secretary','Treasurer','Publication Secretary','Public Relation Secretary','Event Management Secretary','Sergeant at arms','Facilitator','Executive'] && request.resource.data.skills is string && request.resource.data.skills.size() <= 600 && request.resource.data.contribution is string && request.resource.data.contribution.size() <= 700 && request.resource.data.evidenceData is string && request.resource.data.evidenceData.size() <= 450000 && request.resource.data.evidenceData.matches('^data:image/.*')));
+      allow read: if isAdmin() || (signedIn() && resource.data.applicantUid == request.auth.uid);
+      allow update: if isAdmin() && resource.data.status == 'pending'
+        && request.resource.data.status in ['approved','rejected']
+        && onlyKeys(['status','reviewedAt','reviewedBy','reviewerName','reviewerEmail','decisionNote','assignedPost','adminSignatureData','committeeId']);
+      allow delete: if isAdmin();
+    }
+
     match /notices/{id} {
       allow read: if isPanelist() || isMember();
       allow create: if has('notice')
-        || (isMember() && request.resource.data.kind == 'birthday' && request.resource.data.about == request.auth.uid
+        || (isApplicant() && request.resource.data.kind == 'birthday' && request.resource.data.about == request.auth.uid
             && request.resource.data.by == 'club'
-            && id == 'bday_' + string(request.time.year()) + '_' + request.auth.uid
             && request.resource.data.title.matches('^Happy Birthday, .{1,80}!$'));
-      allow update: if has('notice') || ((isPanelist() || isMember()) && onlyKeys(['likes', 'comments', 'shares']));
+      allow update: if has('notice') || ((isPanelist() || isMember()) && onlyKeys(['likes','comments','shares']));
       allow delete: if has('notice');
     }
     match /formal/{id} { allow read: if isPanelist() || isMember(); allow write: if has('notice'); }
     match /notifs/{id} {
-      allow create: if signedIn() && request.resource.data.to is string;
+      allow create: if signedIn() && request.resource.data.to is string
+        && request.resource.data.type is string && request.resource.data.type.size() <= 40
+        && request.resource.data.text is string && request.resource.data.text.size() <= 500
+        && ((request.resource.data.to == 'p' && (isApplicant() || isPanelist()))
+          || (isAdmin() && request.resource.data.to != ''));
       allow read: if signedIn() && ((resource.data.to == 'p' && isPanelist()) || resource.data.to == request.auth.uid);
-      allow update: if isPanelist() || (signedIn() && resource.data.to == request.auth.uid);
-      allow delete: if isPanelist();
+      allow update: if isPanelist() || (signedIn() && resource.data.to == request.auth.uid && onlyKeys(['read']));
+      allow delete: if isAdmin();
     }
 
-    // ---------- records (attendance, fees, tests, tasks, courses) ----------
     match /records/{id} {
-      allow read: if isPanelist() || (signedIn() && resource.data.sid == request.auth.uid);
+      allow read: if has('members') || (signedIn() && resource.data.sid == request.auth.uid);
       allow create: if kindOk(request.resource.data.kind);
       allow update: if kindOk(resource.data.kind) && kindOk(request.resource.data.kind);
       allow delete: if kindOk(resource.data.kind);
     }
-    // the club-wide fee plan: the monthly fee steps and the fees added for everyone
     match /feeitems/{id} { allow read: if isPanelist() || isMember(); allow write: if has('fee'); }
-    // the club-wide attendance list (names only; no fees or marks)
     match /attlist/{id} { allow read: if isPanelist() || isMember(); allow write: if has('attendance'); }
     match /dposts/{id} {
       allow read: if isPanelist() || isMember();

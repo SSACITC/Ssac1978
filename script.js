@@ -1,19 +1,19 @@
 // Firebase is loaded safely: if the CDN is blocked or slow, the public pages still open.
 const FB = "https://www.gstatic.com/firebasejs/10.12.2/";
-let initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, updatePassword, sendEmailVerification, GoogleAuthProvider, signInWithPopup, getFirestore, collection, doc, setDoc, getDoc, deleteDoc, addDoc, onSnapshot, query, where;
+let initializeApp, getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, updatePassword, sendEmailVerification, GoogleAuthProvider, signInWithPopup, getFirestore, collection, doc, setDoc, getDoc, deleteDoc, addDoc, onSnapshot, query, where, writeBatch;
 let fbOk = true;
 try {
   const lim = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("Firebase took too long to load")), 9000))]);
   const [A, B, C] = await lim(Promise.all([import(FB + "firebase-app.js"), import(FB + "firebase-auth.js"), import(FB + "firebase-firestore.js")]));
   ({ initializeApp } = A);
   ({ getAuth, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, updatePassword, sendEmailVerification, GoogleAuthProvider, signInWithPopup } = B);
-  ({ getFirestore, collection, doc, setDoc, getDoc, deleteDoc, addDoc, onSnapshot, query, where } = C);
+  ({ getFirestore, collection, doc, setDoc, getDoc, deleteDoc, addDoc, onSnapshot, query, where, writeBatch } = C);
 } catch (e) {
   fbOk = false; console.error("Firebase failed to load", e);
   const off = async () => { throw Object.assign(new Error("offline"), { code: "auth/network-request-failed" }); };
   initializeApp = () => ({}); getAuth = () => ({}); getFirestore = () => ({}); onAuthStateChanged = (a, cb) => setTimeout(() => cb(null), 0);
   signInWithEmailAndPassword = createUserWithEmailAndPassword = sendPasswordResetEmail = updatePassword = sendEmailVerification = signInWithPopup = off; signOut = async () => {};
-  GoogleAuthProvider = class {}; collection = doc = query = where = () => ({}); onSnapshot = () => () => {}; setDoc = getDoc = deleteDoc = addDoc = off;
+  GoogleAuthProvider = class {}; collection = doc = query = where = () => ({}); onSnapshot = () => () => {}; setDoc = getDoc = deleteDoc = addDoc = off; writeBatch = () => ({ set(){}, update(){}, commit: off });
 }
 // ===== SETTINGS (edit here) =====
 const CONFIG = {
@@ -77,7 +77,7 @@ const TOPIC = {
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fbApp = initializeApp(CONFIG.firebase), auth = getAuth(fbApp), fs = getFirestore(fbApp);
-const PRIV = ["members", "notices", "formal", "roster", "notifs", "staff", "records", "dposts", "qall", "attlist", "feeitems"], PUB = ["committee", "gallery", "rank", "settings", "videos", "projects", "qa"], cache = Object.fromEntries([...PRIV, ...PUB].map(k => [k, []]));
+const PRIV = ["members", "notices", "formal", "roster", "notifs", "staff", "records", "dposts", "qall", "attlist", "feeitems", "applications", "privateSettings"], PUB = ["committee", "gallery", "rank", "settings", "videos", "projects", "qa"], cache = Object.fromEntries([...PRIV, ...PUB].map(k => [k, []]));
 const clone = v => typeof structuredClone === "function" ? structuredClone(v) : JSON.parse(JSON.stringify(v));
 const fail = e => { console.error(e); toast(e && e.code === "permission-denied" ? "Not allowed. Please log in again." : "Could not save. Check your internet."); };
 // db.get returns a copy of the live data; db.set writes only the items that changed to Firestore.
@@ -169,6 +169,15 @@ P.dots = '<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circ
 Object.assign(P, { check: '<path d="M20 6 9 17l-5-5"/>', cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>', help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>', video: '<path d="m22 8-6 4 6 4z"/><rect x="2" y="6" width="14" height="12" rx="2"/>', trophy: '<path d="M6 9H4a2 2 0 0 1-2-2V5h4M18 9h2a2 2 0 0 0 2-2V5h-4M6 3h12v6a6 6 0 0 1-12 0zM12 15v4M8 21h8"/>' });
 const ic = n => `<svg class="i" viewBox="0 0 24 24">${P[n] || ""}</svg>`;
 $$("[data-ic]").forEach(el => el.innerHTML = ic(el.dataset.ic));
+const NAV_SYMBOLS = {"#home":"⌂","#about":"ⓘ","#focus":"✧","#teachers":"♙","#executive":"♧","#organizing":"◎","#ranking":"♜","#events":"◷","#projects":"⌘","#gallery":"▧","#notices":"▤","#join":"＋","#contact":"✉"};
+[...$("#nav").querySelectorAll(":scope > a, #ddm > a")].forEach(a => { const h=a.getAttribute("href"); if(NAV_SYMBOLS[h]) a.dataset.navSymbol=NAV_SYMBOLS[h]; });
+const setNavCompact = compact => { const n=$("#nav"); if(!n)return; n.classList.toggle("nav-compact",!!compact); try{localStorage.setItem("ssacitc-nav-compact",compact?"1":"0");}catch(e){} };
+try{setNavCompact(localStorage.getItem("ssacitc-nav-compact")==="1");}catch(e){}
+$("#navCompactBtn").onclick=()=>setNavCompact(true); $("#navExpandBtn").onclick=()=>setNavCompact(false);
+const closeDrawer=()=>{ $("#nav").classList.remove("open"); $("#navScrim").classList.remove("on"); document.body.classList.remove("nav-open"); $("#menuBtn").setAttribute("aria-expanded","false"); };
+$("#navScrim").onclick=closeDrawer;
+$("#nav").addEventListener("click",e=>{if(e.target.closest("a[href^='#']"))closeDrawer();});
+
 
 // ---------- public page content ----------
 const R = {};
@@ -429,7 +438,7 @@ R["p-home"] = pg => {
   const posts = db.get("notices").slice().reverse(), hr = new Date().getHours(), g = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
   pg.innerHTML = `<div class="phead"><div><small class="muted">${g}</small><h2>${esc(p.name)}</h2><span class="chip">${esc(p.post)}</span></div><button class="bell" id="bell" aria-label="Notifications">${ic("bell")}${un ? `<b>${un}</b>` : ""}</button></div>
   <div class="panel" id="nl" hidden><h3>Notifications</h3>${N.length ? N.slice(0, 30).map(x => `<p class="msg ${x.read ? "" : "new"}"><b>${{ apply: "New request", joined: "New member", comment: "New comment" }[x.type] || "Update"}</b><br>${esc(x.text)} <small class="muted">${ago(x.at)}</small></p>`).join("") : '<p class="muted">Nothing yet. New applications and comments will appear here.</p>'}</div>
-  ${authState.admin ? `<div class="panel"><h3>Registration: ${regOpen() ? "OPEN" : "CLOSED"}</h3><p class="muted small">Control whether new students can register.</p><button class="btn primary sm" id="regT">${regOpen() ? "Close registration" : "Open registration"}</button></div>` : ""}
+  ${authState.admin ? `<div class="panel"><h3>Registration: ${regOpen() ? "OPEN" : "CLOSED"}</h3><p class="muted small">Control whether new students can register. The public form will update immediately after saving.</p><button class="btn primary sm" id="regT">${regOpen() ? "Close registration" : "Open registration"}</button></div><div id="adminApplicationSettings"></div>` : ""}
   <div class="panel accent"><h3>Your role</h3><p>${ROLE[p.post] || "You help lead SSACITC and support its members."}</p>${dutyHtml(p)}</div>
   <div class="stats"><div><b>${pend.length}</b><span>Pending requests</span></div><div><b>${ms.filter(m => m.status === "approved").length}</b><span>Members</span></div><div><b>${posts.length}</b><span>Posts</span></div></div>
   <h3 class="sh">Quick actions</h3>
@@ -437,7 +446,8 @@ R["p-home"] = pg => {
   <div class="panel"><h3>Waiting for review</h3>${pend.length ? pend.slice(0, 3).map(m => `<a class="mp" href="#p-requests"><b>${esc(m.name)}</b><small class="muted">Class ${esc(m.cls)} · wants to learn ${esc(m.learn)} · ${ago(m.at)}</small></a>`).join("") + (pend.length > 3 ? `<small class="muted">+${pend.length - 3} more</small>` : "") : '<p class="muted">No pending requests right now. New registrations will show up here.</p>'}</div>
   <div class="panel"><h3>Latest posts</h3>${posts.slice(0, 2).map(n => `<a class="mp" href="#p-feed"><b>${esc(n.title)}</b><small class="muted">${esc(n.byName)} · ${n.likes.length} likes · ${n.comments.length} comments · ${ago(n.at)}</small></a>`).join("") || '<p class="muted">No posts yet. Publish the first notice to start the club feed.</p>'}</div>
   <div class="panel"><h3>How the panelist panel works</h3><ol class="how"><li><b>Add members.</b> Enter the ID, name, roll, section and mobile of every student who bought the club form. When they register with the same ID, they can log in at once.</li><li><b>Review requests.</b> If an ID is not in the list, the request comes to you. Accept or reject it. Every decision is saved in History.</li><li><b>Publish notices and posts.</b> A notice uses the official club format and can be saved as a PDF. A post goes to the feed, where members can like, comment and share.</li><li><b>Keep the feed alive.</b> Reply to comments and post regularly so members stay interested.</li><li><b>Keep your profile ready.</b> Add a photo and a short bio so members know who you are.</li></ol></div>`;
-  if ($("#regT")) $("#regT").onclick = () => { const S = db.get("settings").filter(x => x.id !== "reg"); S.push({ id: "reg", open: !regOpen() }); db.set("settings", S); toast(regOpen() ? "Registration opened" : "Registration closed"); R["p-home"](pg); };
+  if (typeof renderAdminApplicationSettings === "function" && $("#adminApplicationSettings")) renderAdminApplicationSettings($("#adminApplicationSettings"));
+  if ($("#regT")) $("#regT").onclick = async () => { const open = !regOpen(); const item={id:"reg",open,updatedAt:Date.now(),updatedBy:authState.user.email}; try { await setDoc(doc(fs,"settings","reg"), item, {merge:true}); cache.settings=[...db.get("settings").filter(x=>x.id!=="reg"),item]; toast(open ? "Registration opened" : "Registration closed"); R["p-home"](pg); } catch(e){ fail(e); } };
   $("#bell").onclick = () => { const l = $("#nl"); l.hidden = !l.hidden; if (!l.hidden) { const A = db.get("notifs"); A.forEach(x => { if (x.to === "p") x.read = true; }); db.set("notifs", A); const b = $("#bell b"); if (b) b.remove(); } };
 };
 // ---------- official notices ----------
@@ -543,15 +553,17 @@ R["p-me"] = pg => {
   <h2>${esc(p.name)}</h2><p><span class="chip">${esc(p.post)}</span> <span class="chip alt">ID ${esc(p.pid || p.cid || "")}</span></p>
   <p class="muted bio">${mt.bio ? esc(mt.bio) : "Add a short bio so members know you."}</p></div>
   <div class="stats four"><div><b>${mine.length}</b><span>Posts</span></div><div><b>${likes}</b><span>Likes</span></div><div><b>${cms}</b><span>Comments</span></div><div><b>${appr}</b><span>Approved</span></div></div>
-  ${editP ? `<form id="eF" class="panel form"><h3>Edit profile</h3><label>Bio<textarea name="bio" rows="3" maxlength="160">${esc(mt.bio)}</textarea></label><label>Phone / WhatsApp<input name="phone" value="${esc(mt.phone)}"></label>${socInputs(mt)}<label>Skills (comma separated)<input name="skills" value="${esc(mt.skills)}" placeholder="Web, Python, Design"></label><div class="btns row"><button class="btn primary">Save</button><button type="button" class="btn ghost" id="eC">Cancel</button></div></form>`
-  : `<div class="panel"><div class="row3"><h3>Details</h3><button class="btn ghost sm" id="eB">Edit</button></div><dl class="kv"><dt>Role</dt><dd>${esc(p.post)}</dd><dt>Panelist ID</dt><dd>${esc(p.pid || p.cid || "")}</dd><dt>Phone</dt><dd>${esc(mt.phone || "—")}</dd></dl>${socialsHtml(mt) ? `<div class="socs">${socialsHtml(mt)}</div>` : '<p class="muted small">Add your Facebook, Instagram, YouTube and X links with Edit.</p>'}${skills.length ? `<p>${skills.map(x => `<span class="chip">${esc(x)}</span>`).join(" ")}</p>` : ""}</div>`}
+  ${editP ? `<form id="eF" class="panel form"><h3>Edit profile</h3><label>Bio<textarea name="bio" rows="3" maxlength="300">${esc(mt.bio)}</textarea></label><label>What I do for SSACITC<textarea name="contribution" rows="4" maxlength="700">${esc(mt.contribution || "")}</textarea></label><div class="two"><label>Public email<input name="email" type="email" value="${esc(mt.email || authState.user.email || "")}" required></label><label>Phone / WhatsApp<input name="phone" value="${esc(mt.phone)}"></label></div>${socInputs(mt)}<label>Skills (comma separated)<input name="skills" value="${esc(mt.skills)}" placeholder="Web, Python, Design"></label><div class="btns row"><button class="btn primary">Save</button><button type="button" class="btn ghost" id="eC">Cancel</button></div></form>`
+  : `<div class="panel"><div class="row3"><h3>Details</h3><button class="btn ghost sm" id="eB">Edit</button></div><dl class="kv"><dt>Role</dt><dd>${esc(p.post)}</dd><dt>Panelist ID</dt><dd>${esc(p.pid || p.cid || "")}</dd><dt>Public email</dt><dd>${esc(mt.email || authState.user.email || "—")}</dd><dt>Phone</dt><dd>${esc(mt.phone || "—")}</dd></dl>${mt.contribution ? `<p class="muted small"><b>Contribution:</b> ${esc(mt.contribution)}</p>` : ""}${socialsHtml(mt) ? `<div class="socs">${socialsHtml(mt)}</div>` : '<p class="muted small">Add your Facebook, Instagram, YouTube and X links with Edit.</p>'}${skills.length ? `<p>${skills.map(x => `<span class="chip">${esc(x)}</span>`).join(" ")}</p>` : ""}</div>`}
   <div class="panel"><h3>My work</h3><p class="muted">${ROLE[p.post] || "You help lead SSACITC."}</p>${dutyHtml(p)}</div>
   <div class="panel"><h3>My recent posts</h3>${mine.length ? mine.slice(-3).reverse().map(n => `<a class="mp" href="#p-feed"><b>${esc(n.title)}</b><small class="muted">${n.likes.length} likes · ${n.comments.length} comments · ${ago(n.at)}</small></a>`).join("") : '<p class="muted">You have not posted yet.</p>'}<div class="btns row"><a class="btn primary sm" href="#p-post">New notice</a></div></div>
+  <div id="panelApplicationsArea"></div>
   <div class="panel"><h3>Change password</h3><form id="pwF" class="cf"><input name="pw" type="password" minlength="8" placeholder="New password (min 8)" required><button class="btn ghost sm">Update</button></form></div>
   <button class="btn ghost" id="lo">${ic("logout")} Log out</button>`;
   $("#phIn").onchange = async e => { const f = e.target.files[0]; if (f) { save({ photo: await imgPng(f, 400), pop: false }); R["p-me"](pg); } };
+  if (typeof renderApplicationArea === "function") renderApplicationArea(pg.querySelector("#panelApplicationsArea"), "panelist");
   if (editP) {
-    $("#eF").onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)), fb = d.fb.trim(); save({ bio: d.bio.trim(), phone: d.phone.trim(), fb: cleanUrl(d.fb), ig: cleanUrl(d.ig), yt: cleanUrl(d.yt), tw: cleanUrl(d.tw), skills: d.skills.trim() }); editP = false; toast("Profile saved"); R["p-me"](pg); };
+    $("#eF").onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)), fb = d.fb.trim(); save({ bio: d.bio.trim(), contribution: d.contribution.trim(), email: d.email.trim().toLowerCase(), phone: d.phone.trim(), fb: cleanUrl(d.fb), ig: cleanUrl(d.ig), yt: cleanUrl(d.yt), tw: cleanUrl(d.tw), skills: d.skills.trim() }); editP = false; toast("Profile saved"); R["p-me"](pg); };
     $("#eC").onclick = () => { editP = false; R["p-me"](pg); };
   } else $("#eB").onclick = () => { editP = true; R["p-me"](pg); };
   $("#pwF").onsubmit = async e => { e.preventDefault(); const f = e.target; if (!strongPw(f.pw.value)) return toast(PW_HINT); try { await updatePassword(auth.currentUser, f.pw.value); f.reset(); toast("Password updated"); } catch (er) { toast(er.code === "auth/requires-recent-login" ? "Please log out, log in again, then change it." : "Could not change it."); } };
@@ -632,13 +644,16 @@ const GORD = { teacher: 0, executive: 1, organizer: 2 };
 const GNAME = { teacher: "Teacher", executive: "Executive", organizer: "Organizer" };
 
 // ---------- community: teachers, executives, organizers ----------
-const bigCard = (p, cls = "", size = 210) => `<div class="pcard${cls}">${popPh(p, size, true)}<h3>${esc(p.name)}</h3><span class="role">${esc(p.post)}</span>${p.term ? `<small class="term">${esc(p.term)}</small>` : ""}${socialsHtml(p) ? `<div class="socs">${socialsHtml(p)}</div>` : ""}</div>`;
+let panelProfileId = null;
+const bigCard = (p, cls = "", size = 210) => `<div class="pcard${cls}" data-panel-id="${esc(p.id)}" role="button" tabindex="0" aria-label="Open profile of ${esc(p.name)}">${popPh(p, size, true)}<h3>${esc(p.name)}</h3><span class="role">${esc(p.post)}</span>${p.term ? `<small class="term">${esc(p.term)}</small>` : ""}<p class="muted small">Tap to view profile &amp; contributions</p></div>`;
 const panelPage = (pg, title, lead, groups) => {
   const all = committeeList().slice().sort(byRank).filter(p => groups.includes(grp(p)));
   const rk = p => p.post === "President" ? 0 : p.post === "General Secretary" ? 1 : 2, cur = all.filter(p => !p.old).sort((a, b) => rk(a) - rk(b)), old = all.filter(p => p.old), grid = (L, c) => `<div class="pgrid${c ? " old" : ""}">${L.map(p => !c && p.post === "President" ? bigCard(p, " pres", 280) : !c && p.post === "General Secretary" ? bigCard(p, " gs", 240) : bigCard(p)).join("")}</div>`;
   pg.innerHTML = `<header class="ph"><h2>${title}</h2><p class="lead">${lead}</p></header>` + (all.length
     ? (cur.length ? grid(cur) : "") + (old.length ? `<h3 class="ptitle">Old panel</h3>${grid(old, 1)}` : "")
     : '<p class="muted">Members will be added here soon.</p>');
+  const openProfile = e => { const c=e.target.closest("[data-panel-id]"); if(!c || e.target.closest("a,button")) return; panelProfileId=c.dataset.panelId; go("panel-profile"); };
+  pg.onclick=openProfile; pg.onkeydown=e=>{if((e.key==="Enter"||e.key===" ")&&e.target.closest("[data-panel-id]")){e.preventDefault();openProfile(e);}};
 };
 R.teachers = pg => panelPage(pg, "Teachers’ Panel", "Our teachers and moderators.", ["teacher"]);
 R.executive = pg => panelPage(pg, "Executive Panel", "Our executives and chief executive.", ["executive"]);
@@ -667,7 +682,7 @@ R["p-committee"] = pg => {
     e.preventDefault(); const fd = new FormData(e.target), d = Object.fromEntries(fd), perms = fd.getAll("perm").filter(k => k === "all" || ALLP.includes(k)), A = db.get("committee");
     const it = cEdit === "new" ? { id: "p" + Date.now().toString(36), pid: "SSAC-P" + String(A.length + 1).padStart(2, "0") } : A.find(x => x.id === cEdit);
     it.name = d.name.trim(); it.fb = cleanUrl(d.fb); it.ig = cleanUrl(d.ig); it.yt = cleanUrl(d.yt); it.tw = cleanUrl(d.tw); it.post = d.post.trim(); it.group = GNAME[d.group] ? d.group : "organizer"; it.old = it.group === "organizer" && d.panel === "old"; it.term = it.group === "organizer" ? (d.term || "").trim() : ""; if (cPhoto) it.photo = cPhoto; if (cEdit === "new") A.push(it); db.set("committee", A);
-    const em = d.email.trim().toLowerCase(), M = db.get("staff").filter(x => x.cid !== it.id); if (em) M.push({ id: em, email: em, cid: it.id, perms: perms.includes("all") ? ["all"] : perms }); db.set("staff", M);
+    const em = d.email.trim().toLowerCase(), M = db.get("staff").filter(x => x.cid !== it.id); it.email = em || it.email || ""; db.set("committee", A); if (em) M.push({ id: em, email: em, cid: it.id, perms: perms.includes("all") ? ["all"] : perms }); db.set("staff", M);
     cEdit = null; cPhoto = null; toast("Saved"); redraw();
   };
   pg.onclick = e => {
@@ -1116,7 +1131,8 @@ R["m-profile"] = pg => {
   const soc = socialsHtml(m);
   const form = `<form id="meF" class="panel form"><h3>Edit my profile</h3><div class="two"><label>Mobile (WhatsApp)<input name="phone" type="tel" required value="${esc(m.phone)}"></label><label>Email<input name="email" type="email" required value="${esc(m.email)}"></label></div><label>Birth date<input name="birth" type="date" required value="${esc(m.birth || "")}" max="${todayStr()}"></label><label>Short bio<textarea name="bio" rows="3" maxlength="160">${esc(m.bio)}</textarea></label>${socInputs(m)}<div class="btns row"><button class="btn primary">Save</button><button type="button" class="btn ghost" id="meC">Cancel</button></div></form>`;
   const card = `<div class="panel"><h3>My QR code</h3>${m.qr ? '<div class="cpv"></div><div class="btns row"><button class="btn ghost sm" id="mqD">Download my QR (PNG)</button></div><p class="muted small">This QR marks your attendance. Do not share a picture of it with others.</p>' : '<p class="muted">Your QR code has not been made yet. Ask a panelist.</p>'}</div>`;
-  me.insertAdjacentHTML("afterend", (m.birth ? "" : `<div class="panel warnp"><b>Add your birth date.</b> The club posts a birthday wish for you on your special day. <button class="btn primary sm" id="meB">Add it now</button></div>`) + (soc ? `<div class="socs center">${soc}</div>` : "") + (editM ? form : `<div class="btns row"><button class="btn ghost sm" id="meE">Edit my profile</button></div>`) + card);
+  me.insertAdjacentHTML("afterend", (m.birth ? "" : `<div class="panel warnp"><b>Add your birth date.</b> The club posts a birthday wish for you on your special day. <button class="btn primary sm" id="meB">Add it now</button></div>`) + (soc ? `<div class="socs center">${soc}</div>` : "") + (editM ? form : `<div class="btns row"><button class="btn ghost sm" id="meE">Edit my profile</button></div>`) + card + `<div id="memberApplicationsArea"></div>`);
+  if (typeof renderApplicationArea === "function") renderApplicationArea(pg.querySelector("#memberApplicationsArea"), "member");
   const open = () => { editM = true; R["m-profile"](pg); }; if ($("#meE")) $("#meE").onclick = open; if ($("#meB")) $("#meB").onclick = open;
   if (editM) { $("#meC").onclick = () => { editM = false; R["m-profile"](pg); };
     $("#meF").onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); if (!okBirth(d.birth)) return toast("Please enter a real birth date."); const L = members(), x = L.find(v => v.id === m.id);
@@ -1130,7 +1146,7 @@ R["m-home"] = pg => { _mHome(pg); const m = curM(); if (!m) return; const bits =
 dTab = "All";
 const memTabs = cur => `<div class="tabs">${["All", ...Object.keys(CONFIG.depts)].map(d => `<button class="${d === cur ? "on" : ""}" data-t="${d}">${d}</button>`).join("")}</div>`;
 let memQ = "";
-const picOf = m => sImg(m.photo) ? `<i class="pic" style="background-image:url('${esc(sImg(m.photo))}')"></i>` : `<span class="ini">${esc(ini(m.name))}</span>`;
+const picOf = m => sImg(m.photo) ? `<img class="avatar-photo" loading="lazy" src="${esc(sImg(m.photo))}" alt="${esc(m.name)}">` : `<span class="ini">${esc(ini(m.name))}</span>`;
 const avatar = m => `<span class="av sm">${picOf(m)}</span>`;
 R["p-depts"] = pg => {
   const q = memQ.toLowerCase(), ms = members().filter(m => m.status === "approved" && (dTab === "All" || deptOf(m) === dTab) && (!q || `${m.name} ${m.sid} ${m.roll}`.toLowerCase().includes(q))).sort(byName);
@@ -1164,11 +1180,139 @@ function birthdayCheck() {
   add.forEach(n => { cache.notices.push(n); setDoc(doc(fs, "notices", n.id), n).catch(() => {}); }); if (add.length) refresh();
 }
 
-const PGP = { "p-post": ["notice"], "p-requests": ["members"], "p-roster": ["members"], "p-members": ["members"], "p-attend": ["attendance"], "p-fees": ["fee"], "p-rank": ["ranking"], "p-qa": ["qa"], "p-videos": ["videos"], "p-projects": ["projects"], "p-gallery": ["gallery"], "p-cards": ["members"], "p-scan": ["attendance"], "p-depts": ["members", "progress", "attendance", "fee"], "p-member": ["members", "progress", "attendance", "fee"] };
-const PTABS = [["p-home", "Home"], ["p-post", "Notice & Post", ["notice"]], ["p-feed", "Feed"], ["p-requests", "Requests", ["members"]], ["p-attend", "Attendance", ["attendance"]], ["p-scan", "Scan attendance", ["attendance"]], ["p-attlist", "Attendance list"], ["p-fees", "Fees", ["fee"]], ["p-depts", "Members & records", PGP["p-depts"]], ["p-rank", "Ranking", ["ranking"]], ["p-qa", "Questions", ["qa"]], ["p-videos", "Videos", ["videos"]], ["p-projects", "Projects", ["projects"]], ["p-gallery", "Gallery", ["gallery"]], ["p-roster", "Add members", ["members"]], ["p-members", "All members", ["members"]], ["p-cards", "Member QR codes", ["members"]], ["p-committee", "Community", "admin"], ["p-record", "My record"], ["p-me", "My profile"], ["p-about", "About SSACITC"]];
+// ---------- public panelist profiles + member/panelist applications ----------
+const APP_TYPES = { panelist: "Apply for Panelist", higher_position: "Apply for Higher Position", leave: "Apply for Leave" };
+const PANEL_POSTS = ["President","General Secretary","Vice President","Joint Secretary","Assistant Joint Secretary","Membership Secretary","Treasurer","Publication Secretary","Public Relation Secretary","Event Management Secretary","Sergeant at arms","Facilitator","Executive"];
+const appSettingOpen = id => { const x=db.get("settings").find(v=>v.id===id); return !x || x.open !== false; };
+const applicationStatus = st => st === "approved" ? "Approved" : st === "rejected" ? "Not approved" : "Pending review";
+const currentApplications = () => db.get("applications").slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+const panelById = id => committeeList().find(x=>x.id===id) || null;
+const decisionPdf = app => {
+  const w=window.open("","_blank"); if(!w) return toast("Allow pop-ups to open the decision PDF.");
+  const decision=app.status === "approved" ? "APPROVED" : "NOT APPROVED";
+  const request=app.type === "leave" ? `Leave from ${esc(app.leaveFrom||"—")} to ${esc(app.leaveTo||"—")}` : `Requested position: ${esc(app.requestedPost||"—")}`;
+  const sig=app.adminSignatureData ? `<img class="sigimg" src="${app.adminSignatureData}" alt="Admin signature">` : `<div class="sigtext">${esc(app.reviewerName||"SSACITC Admin")}</div>`;
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SSACITC Application Decision</title><style>*{box-sizing:border-box}body{font:14px/1.65 Arial,sans-serif;color:#172033;margin:0;background:#eef2f8}.sheet{width:210mm;min-height:297mm;margin:20px auto;background:white;padding:18mm 19mm;box-shadow:0 8px 30px #0002}.head{text-align:center;border-bottom:2px solid #243d75;padding-bottom:14px}.head h1{font-size:20px;line-height:1.4;color:#152650;margin:0}.head p{font-size:12px;color:#52617d;margin:4px}.title{text-align:center;font-weight:800;font-size:19px;color:#172b59;margin:22px 0 10px}.status{text-align:center;padding:10px;border:2px solid ${app.status==="approved"?"#16834c":"#bd5664"};color:${app.status==="approved"?"#16834c":"#a43a4a"};font-weight:800;letter-spacing:2px}.intro{margin:22px 0}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{border:1px solid #cbd3e2;padding:9px;text-align:left;vertical-align:top}th{width:34%;background:#f3f6fc}.sign{margin:70px 0 0 auto;width:250px;text-align:center}.sigimg{display:block;object-fit:contain;max-width:220px;max-height:75px;margin:0 auto 5px}.sigtext{font-family:Georgia,serif;font-style:italic;font-size:25px;color:#18366a;margin:0 auto 8px}.line{border-top:1px solid #28344d;padding-top:7px}.foot{text-align:center;color:#68758b;border-top:1px solid #d5dbe7;margin-top:45px;padding-top:14px;font-size:11px}@page{size:A4;margin:0}.toolbar{max-width:800px;margin:16px auto;display:flex;justify-content:flex-end}.toolbar button{padding:10px 16px;background:#172d5b;color:white;border:0;border-radius:8px;font-weight:700;cursor:pointer}@media print{body{background:white}.toolbar{display:none}.sheet{margin:0;box-shadow:none;width:210mm;min-height:297mm}}@media screen and (max-width:800px){.sheet{width:100%;min-height:0;padding:25px 18px;margin:0}}</style></head><body><div class="toolbar"><button id="printDecision">Print / Save as PDF</button></div><main class="sheet"><header class="head"><h1>Safiuddin Sarker Academy and College<br>Information and Technology Club</h1><p>SSACITC · Official Application Decision</p></header><div class="title">APPLICATION DECISION LETTER</div><div class="status">${decision}</div><p class="intro">This is to confirm the decision on the application submitted to the Safiuddin Sarker Academy and College Information and Technology Club.</p><table><tr><th>Application type</th><td>${esc(APP_TYPES[app.type]||app.type)}</td></tr><tr><th>Applicant</th><td>${esc(app.applicantName||"—")}</td></tr><tr><th>Applicant email</th><td>${esc(app.applicantEmail||"—")}</td></tr><tr><th>Current position</th><td>${esc(app.currentPost||"Member")}</td></tr><tr><th>Request</th><td>${request}</td></tr><tr><th>Reason</th><td>${esc(app.reason||"—")}</td></tr><tr><th>Decision note</th><td>${esc(app.decisionNote||"—")}</td></tr><tr><th>Submitted</th><td>${new Date(app.createdAt||Date.now()).toLocaleString("en-GB")}</td></tr><tr><th>Decision date</th><td>${app.reviewedAt?new Date(app.reviewedAt).toLocaleString("en-GB"):"—"}</td></tr><tr><th>Application ID</th><td>${esc(app.id)}</td></tr></table><p>${app.status==="approved"?"The application has been approved by the club administration. Please follow any instructions shared by the committee.":"The application was reviewed by the club administration. Please contact the committee if you need clarification."}</p><div class="sign">${sig}<div class="line"><b>${esc(app.reviewerName||"SSACITC Admin")}</b><br>Admin / Authorised Representative<br>SSACITC</div></div><div class="foot">Safiuddin Sarker Academy and College Information and Technology Club · Official digital decision record</div></main></body></html>`);
+  w.document.close(); w.document.getElementById("printDecision").addEventListener("click",()=>w.print());
+};
+
+const renderApplicationArea = (container, role) => {
+  if(!container) return;
+  const cfg = role === "member" ? appSettingOpen("panelistApplications") : true;
+  const higher = role === "panelist" && !authState.admin && appSettingOpen("higherPositionApplications");
+  const leave = role === "panelist" && !authState.admin;
+  const mine=currentApplications().filter(a=>a.applicantUid===authState.user.uid);
+  container.innerHTML = `<div class="panel"><h3>Applications &amp; requests</h3><p class="muted small">Submit requests digitally and follow the Admin's decision here. Approved decisions can be printed or saved as PDF.</p>
+    <div class="app-actions">${role==="member" ? (cfg ? '<button class="btn primary" id="applyPanelist">Apply for Panelist</button>' : '<span class="chip off">Panelist applications are closed</span>') : ''}${higher ? '<button class="btn primary" id="applyHigher">Apply for Higher Positions</button>' : ''}${leave ? '<button class="btn ghost" id="applyLeave">Apply for Leave SSACITC</button>' : ''}</div>
+    <div id="applicationComposer"></div>
+    <div class="line"></div><h3>My submitted applications (${mine.length})</h3>
+    ${mine.length ? mine.map(a=>`<article class="application-card"><div class="row2"><b>${esc(APP_TYPES[a.type]||a.type)}</b><span class="status ${esc(a.status)}">${applicationStatus(a.status)}</span></div><p class="muted small">${new Date(a.createdAt||Date.now()).toLocaleString("en-GB")} · ${a.requestedPost?`Requested: ${esc(a.requestedPost)}`:a.type==="leave"?`${esc(a.leaveFrom||"")} – ${esc(a.leaveTo||"")}`:""}</p>${a.status!=="pending"?`<button class="btn ghost sm" data-decision-pdf="${esc(a.id)}">Download signed decision PDF</button>`:'<span class="muted small">Waiting for Admin review.</span>'}</article>`).join("") : '<p class="muted small">You have not submitted an application yet.</p>'}
+  </div>`;
+  const open=(type)=>drawApplicationForm(container.querySelector("#applicationComposer"),type,role);
+  if(container.querySelector("#applyPanelist")) container.querySelector("#applyPanelist").onclick=()=>open("panelist");
+  if(container.querySelector("#applyHigher")) container.querySelector("#applyHigher").onclick=()=>open("higher_position");
+  if(container.querySelector("#applyLeave")) container.querySelector("#applyLeave").onclick=()=>open("leave");
+  container.querySelectorAll("[data-decision-pdf]").forEach(b=>b.onclick=()=>{const a=mine.find(x=>x.id===b.dataset.decisionPdf);if(a)decisionPdf(a);});
+};
+
+const drawApplicationForm = (target,type,role) => {
+  if(!target) return;
+  const p=role==="panelist"?curP():curM();
+  const requestType=type==="leave"?"Leave from SSACITC":type==="higher_position"?"Higher position request":"Panelist application";
+  target.innerHTML=`<form id="applicationForm" class="application-card form"><h3>${requestType}</h3>
+    ${type!=="leave"?`<label>${type==="panelist"?"Position you want to apply for":"Position you want to move to"}<select name="requestedPost" required><option value="">Select a position</option>${PANEL_POSTS.map(x=>`<option>${esc(x)}</option>`).join("")}</select></label><label>Skills<textarea name="skills" rows="3" maxlength="600" required placeholder="Mention your relevant skills"></textarea></label><label>Your work and contribution plan<textarea name="contribution" rows="3" maxlength="700" required placeholder="What have you done, and what will you contribute?"></textarea></label><label>Supporting document / work sample (image)<input name="evidence" type="file" accept="image/*" required></label><small class="muted">Upload one clear image of your work, certificate or other supporting evidence. Keep it under 700 KB after compression.</small>`:`<div class="two"><label>Leave from<input name="leaveFrom" type="date" required></label><label>Leave until<input name="leaveTo" type="date" required></label></div>`}
+    <label>Reason for application<textarea name="reason" rows="4" maxlength="1200" required placeholder="Write your reason clearly"></textarea></label>
+    <div class="app-actions"><button class="btn primary">Submit application</button><button class="btn ghost" type="button" id="cancelApplication">Cancel</button></div><p id="appMsg" class="muted small"></p></form>`;
+  const form=target.querySelector("#applicationForm");
+  form.querySelector("#cancelApplication").onclick=()=>{target.innerHTML="";};
+  form.onsubmit=async e=>{
+    e.preventDefault(); const f=e.currentTarget, d=Object.fromEntries(new FormData(f));
+    if(!authState.user||!authState.role) return toast("Please log in again.");
+    if(type!=="leave"&&!PANEL_POSTS.includes(d.requestedPost)) return toast("Choose a valid position.");
+    if(type==="leave" && d.leaveFrom>d.leaveTo) return toast("Leave end date must not be before start date.");
+    const email=(role==="panelist"?(p.email||authState.user.email):(p.email||authState.user.email)||"").trim().toLowerCase();
+    if(!email || !email.includes("@")) return toast("Add a valid email address to your profile first.");
+    let evidenceData="", evidenceName="";
+    const file=f.querySelector('[name="evidence"]')?.files?.[0];
+    if(file){if(!file.type.startsWith("image/"))return toast("Only image files are accepted.");try{evidenceData=await imgPng(file,720);evidenceName=file.name.slice(0,100);if(evidenceData.length>420000)return toast("Image is still too large. Choose a smaller image.");}catch(err){return toast("Could not read this image.");}}
+    const appId="app_"+uid();
+    const data={id:appId,type,applicantUid:authState.user.uid,applicantRole:role,applicantName:p.name,applicantEmail:email,authEmail:(authState.user.email||"").toLowerCase(),currentPost:role==="panelist"?p.post:"Member",committeeId:role==="panelist"?authState.me.cid||"":"",requestedPost:type==="leave"?"":String(d.requestedPost||""),skills:String(d.skills||"").trim(),contribution:String(d.contribution||"").trim(),reason:String(d.reason||"").trim(),leaveFrom:String(d.leaveFrom||""),leaveTo:String(d.leaveTo||""),evidenceData,evidenceName,status:"pending",createdAt:Date.now()};
+    const submit=f.querySelector('button[type="submit"],button:not([type])'); if(submit)submit.disabled=true;
+    try{await setDoc(doc(fs,"applications",appId),data);cache.applications=[data,...db.get("applications").filter(x=>x.id!==appId)];if(role==="member"||role==="panelist")await addDoc(collection(fs,"notifs"),{to:"p",type:"application",text:`${p.name} submitted a ${APP_TYPES[type]} request.`,at:Date.now(),read:false}).catch(()=>{});toast("Application submitted to Admin.");renderApplicationArea(target.parentElement.parentElement,role);}
+    catch(err){console.error(err);if(submit)submit.disabled=false;const m=target.querySelector("#appMsg");if(m)m.textContent=err.code==="permission-denied"?"The database rules do not allow this application yet. Ask the Admin to publish the updated firestore.rules file.":"Could not submit. Check your internet connection and try again.";}
+  };
+};
+
+const renderAdminApplicationSettings = container => {
+  const draw=()=>{container.innerHTML=`<div class="panel"><div class="row2"><h3>Application controls</h3><a class="btn ghost sm" href="#p-applications">Open Admin application inbox</a></div><div class="row2"><span><b>Apply for Panelist</b><small class="muted">Allow members to apply for a panel position.</small></span><button class="btn ${appSettingOpen("panelistApplications")?"primary":"ghost"} sm" id="togglePanelistApply">${appSettingOpen("panelistApplications")?"OPEN":"CLOSED"}</button></div><div class="row2"><span><b>Apply for Higher Positions</b><small class="muted">Allow current panelists to request a position upgrade.</small></span><button class="btn ${appSettingOpen("higherPositionApplications")?"primary":"ghost"} sm" id="toggleHigherApply">${appSettingOpen("higherPositionApplications")?"OPEN":"CLOSED"}</button></div></div>`;
+    for(const [id,key] of [["togglePanelistApply","panelistApplications"],["toggleHigherApply","higherPositionApplications"]]){const b=container.querySelector("#"+id);b.onclick=async()=>{const open=!appSettingOpen(key),item={id:key,open,updatedAt:Date.now(),updatedBy:authState.user.email};try{await setDoc(doc(fs,"settings",key),item,{merge:true});cache.settings=[...db.get("settings").filter(x=>x.id!==key),item];draw();toast(`${key===`panelistApplications`?"Panelist":"Higher position"} applications ${open?"opened":"closed"}.`);}catch(e){fail(e);}};}
+  };draw();
+};
+
+let applicationTab="all";
+R["p-applications"] = pg => {
+  if(!authState.admin){pg.innerHTML='<p class="muted">Admin access required.</p>';return;}
+  const all=currentApplications(), shown=applicationTab==="all"?all:all.filter(a=>a.type===applicationTab),sig=db.get("privateSettings").find(x=>x.id==="approvalSignature");
+  pg.innerHTML=`<header class="ph"><h2>Applications inbox</h2><p class="lead">Review panelist applications, higher-position requests and leave applications. Only Admin can approve, reject or update a role.</p></header>
+    <div class="panel"><h3>Decision signature</h3><p class="muted small">Upload the Admin's signature image once. It will be included in approved/rejected decision PDFs sent to applicants.</p>${sig?.data?`<img class="application-evidence" src="${sig.data}" alt="Saved Admin signature">`:"<p class='muted small'>No signature image saved. Decision PDFs will show the Admin's typed name.</p>"}<label class="file">Choose signature image<input id="adminSigFile" type="file" accept="image/*" hidden></label><div class="btns row"><button class="btn ghost sm" id="saveAdminSig">Save signature</button><button class="btn ghost sm" id="removeAdminSig">Remove signature</button></div><p id="sigMsg" class="muted small"></p></div>
+    <div class="tabs"><button data-app-tab="all" class="${applicationTab==="all"?"on":""}">All (${all.length})</button><button data-app-tab="panelist" class="${applicationTab==="panelist"?"on":""}">Panelist (${all.filter(a=>a.type==="panelist").length})</button><button data-app-tab="higher_position" class="${applicationTab==="higher_position"?"on":""}">Higher positions (${all.filter(a=>a.type==="higher_position").length})</button><button data-app-tab="leave" class="${applicationTab==="leave"?"on":""}">Leave (${all.filter(a=>a.type==="leave").length})</button></div>
+    ${shown.length?shown.map(a=>`<article class="application-card" data-app-id="${esc(a.id)}"><div class="row2"><b>${esc(a.applicantName)}</b><span class="status ${esc(a.status)}">${applicationStatus(a.status)}</span></div><p class="muted small">${esc(APP_TYPES[a.type]||a.type)} · ${esc(a.applicantRole)} · ${new Date(a.createdAt||Date.now()).toLocaleString("en-GB")}</p><p class="small"><b>Current:</b> ${esc(a.currentPost||"Member")} ${a.requestedPost?` · <b>Requested:</b> ${esc(a.requestedPost)}`:""}</p>${a.type==="leave"?`<p class="small"><b>Leave:</b> ${esc(a.leaveFrom||"—")} to ${esc(a.leaveTo||"—")}</p>`:""}<p class="small"><b>Reason:</b> ${esc(a.reason||"—")}</p>${a.skills?`<p class="small"><b>Skills:</b> ${esc(a.skills)}</p>`:""}${a.contribution?`<p class="small"><b>Work / contribution:</b> ${esc(a.contribution)}</p>`:""}${a.evidenceData?`<a href="${a.evidenceData}" target="_blank" rel="noopener"><img class="application-evidence" src="${a.evidenceData}" alt="Application evidence"></a>`:""}<p class="muted small">${esc(a.applicantEmail||"")} · Application ID: ${esc(a.id)}</p>${a.status==="pending"?`<label>Decision note<textarea data-decision-note rows="2" maxlength="500" placeholder="Optional message to the applicant"></textarea></label><div class="app-actions"><button class="btn primary" data-review="approve">Approve</button><button class="btn ghost" data-review="reject">Reject</button></div>`:`<p class="muted small">Reviewed by ${esc(a.reviewerName||"Admin")} · ${a.reviewedAt?new Date(a.reviewedAt).toLocaleString("en-GB"):"—"}</p><button class="btn ghost sm" data-admin-pdf>Open decision PDF</button>`}</article>`).join(""):'<div class="panel"><p class="muted">No applications in this section.</p></div>'}`;
+  pg.querySelectorAll("[data-app-tab]").forEach(b=>b.onclick=()=>{applicationTab=b.dataset.appTab;R["p-applications"](pg);});
+  const sigInput=pg.querySelector("#adminSigFile");let sigData="";
+  sigInput.onchange=async e=>{const f=e.target.files?.[0];if(!f)return;try{sigData=await imgPng(f,420);pg.querySelector("#sigMsg").textContent="Signature image ready. Click Save signature.";}catch(err){toast("Could not load signature image.");}};
+  pg.querySelector("#saveAdminSig").onclick=async()=>{if(!sigData)return toast("Choose a signature image first.");try{const item={id:"approvalSignature",data:sigData,updatedAt:Date.now()};if(sigData.length>200000)return toast("Signature image is too large. Choose a smaller image.");await setDoc(doc(fs,"privateSettings","approvalSignature"),item,{merge:true});cache.privateSettings=[...db.get("privateSettings").filter(x=>x.id!==item.id),item];toast("Admin signature saved.");R["p-applications"](pg);}catch(e){fail(e);}};
+  pg.querySelector("#removeAdminSig").onclick=async()=>{try{await deleteDoc(doc(fs,"privateSettings","approvalSignature"));cache.privateSettings=db.get("privateSettings").filter(x=>x.id!=="approvalSignature");toast("Signature removed.");R["p-applications"](pg);}catch(e){fail(e);}};
+  pg.querySelectorAll("[data-review]").forEach(b=>b.onclick=async()=>{
+    const card=b.closest("[data-app-id]"),app=all.find(x=>x.id===card.dataset.appId);if(!app||app.status!=="pending")return;
+    const approved=b.dataset.review==="approve";if(!confirm(`${approved?"Approve":"Reject"} this application?`))return;
+    const note=card.querySelector("[data-decision-note]")?.value.trim()||"",signature=db.get("privateSettings").find(x=>x.id==="approvalSignature")?.data||"";
+    const appRef=doc(fs,"applications",app.id), batch=writeBatch(fs), now=Date.now();
+    const update={status:approved?"approved":"rejected",reviewedAt:now,reviewedBy:authState.user.uid,reviewerName:authState.me?.name||"SSACITC Admin",reviewerEmail:authState.user.email||"",decisionNote:note,adminSignatureData:signature};
+    let committeeUpdate=null,staffUpdate=null;
+    try{
+      if(approved&&app.type==="panelist"){
+        if(!app.applicantEmail||!app.applicantEmail.includes("@"))throw new Error("Applicant needs a valid email address before approval.");
+        const C=committeeList(),cid="p_"+app.id,pid="SSAC-P"+String(C.length+1).padStart(2,"0"), member=members().find(m=>m.id===app.applicantUid)||{};
+        committeeUpdate={id:cid,pid,name:app.applicantName,post:app.requestedPost,group:"organizer",old:false,pop:false,email:app.applicantEmail,phone:member.phone||"",photo:member.photo||"",fb:member.fb||"",ig:member.ig||"",yt:member.yt||"",tw:member.tw||"",bio:app.contribution||"",contribution:app.contribution||"",skills:app.skills||"",approvedAt:now};
+        const loginEmail=(app.authEmail||app.applicantEmail).toLowerCase();
+        staffUpdate={id:loginEmail,email:loginEmail,uid:app.applicantUid,cid,perms:PERM_DEF[app.requestedPost]||[]};
+        batch.set(doc(fs,"committee",cid),committeeUpdate);batch.set(doc(fs,"staff",staffUpdate.id),staffUpdate);update.committeeId=cid;update.assignedPost=app.requestedPost;
+      }
+      if(approved&&app.type==="higher_position"){
+        const c=panelById(app.committeeId);if(!c)throw new Error("Panelist profile no longer exists. Check the Community page.");
+        committeeUpdate={...c,post:app.requestedPost,contribution:app.contribution||c.contribution||"",skills:app.skills||c.skills||"",bio:app.contribution||c.bio||""};
+        const loginEmail=(app.authEmail||app.applicantEmail).toLowerCase();
+        staffUpdate={id:loginEmail,email:loginEmail,uid:app.applicantUid,cid:c.id,perms:PERM_DEF[app.requestedPost]||[]};
+        batch.set(doc(fs,"committee",c.id),committeeUpdate,{merge:true});batch.set(doc(fs,"staff",staffUpdate.id),staffUpdate,{merge:true});update.assignedPost=app.requestedPost;update.committeeId=c.id;
+      }
+      if(approved&&app.type==="leave"){
+        const c=panelById(app.committeeId);if(!c)throw new Error("Panelist profile no longer exists.");
+        batch.set(doc(fs,"committee",c.id),{onLeave:true,leaveFrom:app.leaveFrom,leaveTo:app.leaveTo,leaveApplicationId:app.id},{merge:true});
+        update.committeeId=c.id;
+      }
+      batch.set(appRef,update,{merge:true});await batch.commit();
+      const changed={...app,...update};cache.applications=cache.applications.map(x=>x.id===app.id?changed:x);await addDoc(collection(fs,"notifs"),{to:app.applicantUid,type:"application_decision",text:`Your ${APP_TYPES[app.type]} request was ${approved?"approved":"not approved"}. Sign in to download the decision PDF.`,at:now,read:false}).catch(()=>{});
+      toast(approved?"Application approved. Decision recorded.":"Application rejected. Decision recorded.");R["p-applications"](pg);
+    }catch(err){console.error(err);toast(err.message||"Could not save the decision. Check the Firestore rules and try again.");}
+  });
+  pg.querySelectorAll("[data-admin-pdf]").forEach(b=>b.onclick=()=>{const app=all.find(x=>x.id===b.closest("[data-app-id]").dataset.appId);if(app)decisionPdf(app);});
+};
+
+R["panel-profile"] = pg => {
+  const person=panelById(panelProfileId);
+  if(!person){pg.innerHTML=`<header class="ph"><h2>Panelist profile</h2></header><p class="muted">Choose a person from a panel page.</p><a class="btn ghost" href="#organizing">Back to panels</a>`;return;}
+  const duty=ROLE[person.post]||"This panelist supports SSACITC activities and helps the club community grow.";
+  pg.innerHTML=`<header class="ph"><a class="lnk" href="#${grp(person)==="teacher"?"teachers":grp(person)==="executive"?"executive":"organizing"}">← Back to ${GNAME[grp(person)]} panel</a></header><div class="panel-profile-hero">${person.photo?`<img class="panel-person-photo" src="${esc(sImg(person.photo))}" alt="${esc(person.name)}">`:`<div class="panel-person-photo flex items-center justify-center text-5xl" style="background:#17264b;color:#7bdcec">${esc(ini(person.name))}</div>`}<h2>${esc(person.name)}</h2><span class="chip">${esc(person.post)}</span>${person.term?`<p class="muted small">${esc(person.term)}</p>`:""}<p class="muted small">${esc(GNAME[grp(person)])}${person.old?" · Previous panel":" · SSACITC"}</p></div>
+    <div class="panel"><h3>Role &amp; responsibilities</h3><p class="muted">${esc(duty)}</p>${dutyHtml(person)}</div>
+    <div class="panel"><h3>Work &amp; contribution to SSACITC</h3><p class="muted">${esc(person.contribution||person.bio||"This profile has not added a contribution statement yet.")}</p>${person.skills?`<h3 class="mt-4">Skills</h3><p class="muted">${esc(person.skills)}</p>`:""}</div>
+    <div class="panel"><h3>Contact</h3><dl class="kv"><dt>Email</dt><dd>${person.email?`<a class="lnk" href="mailto:${esc(person.email)}">${esc(person.email)}</a>`:"Not provided"}</dd><dt>Mobile</dt><dd>${person.phone?`<a class="lnk" href="tel:${esc(person.phone.replace(/[^+0-9]/g,""))}">${esc(person.phone)}</a>`:"Not provided"}</dd></dl>${socialsHtml(person)?`<div class="socs">${socialsHtml(person)}</div>`:'<p class="muted small">Social media usernames have not been added to this profile.</p>'}</div>`;
+};
+
+const PGP = { "p-applications": ["all"], "p-post": ["notice"], "p-requests": ["members"], "p-roster": ["members"], "p-members": ["members"], "p-attend": ["attendance"], "p-fees": ["fee"], "p-rank": ["ranking"], "p-qa": ["qa"], "p-videos": ["videos"], "p-projects": ["projects"], "p-gallery": ["gallery"], "p-cards": ["members"], "p-scan": ["attendance"], "p-depts": ["members", "progress", "attendance", "fee"], "p-member": ["members", "progress", "attendance", "fee"] };
+const PTABS = [["p-home", "Home"], ["p-applications", "Applications", "admin"], ["p-post", "Notice & Post", ["notice"]], ["p-feed", "Feed"], ["p-requests", "Requests", ["members"]], ["p-attend", "Attendance", ["attendance"]], ["p-scan", "Scan attendance", ["attendance"]], ["p-attlist", "Attendance list"], ["p-fees", "Fees", ["fee"]], ["p-depts", "Members & records", PGP["p-depts"]], ["p-rank", "Ranking", ["ranking"]], ["p-qa", "Questions", ["qa"]], ["p-videos", "Videos", ["videos"]], ["p-projects", "Projects", ["projects"]], ["p-gallery", "Gallery", ["gallery"]], ["p-roster", "Add members", ["members"]], ["p-members", "All members", ["members"]], ["p-cards", "Member QR codes", ["members"]], ["p-committee", "Community", "admin"], ["p-record", "My record"], ["p-me", "My profile"], ["p-about", "About SSACITC"]];
 
 // ---------- menu, router, back button ----------
-$("#menuBtn").onclick = () => { const o = $("#nav").classList.toggle("open"); $("#menuBtn").setAttribute("aria-expanded", o); };
+$("#menuBtn").onclick = () => { const o = $("#nav").classList.toggle("open"); $("#navScrim").classList.toggle("on",o); document.body.classList.toggle("nav-open",o); $("#menuBtn").setAttribute("aria-expanded", o); };
 const pages = $$("main>section"), stack = [];
 const tabs = { m: [["m-home", "Home"], ["m-attend", "Attendance"], ["m-attlist", "Attendance list"], ["m-fees", "Fees"], ["m-dept", "Department"], ["m-record", "My record"], ["m-feed", "Feed"], ["m-notices", "Notices"], ["m-profile", "Profile"], ["m-about", "About SSACITC"]] };
 const menuFor = r => r === "m" ? tabs.m : PTABS.filter(t => !t[2] || (t[2] === "admin" ? authState.admin : t[2].some(can)));
@@ -1176,7 +1320,7 @@ const bn = [["m-home", "home", "Home"], ["m-attend", "check", "Attend"], ["m-fee
 function route() {
   let id = decodeURIComponent(location.hash.slice(1)) || "home"; const s = session(); if (id === "committee") id = "organizing"; if (/^v=/.test(id)) { vParam = id.slice(2); id = "verify"; } stopScan();
   if (/^[mp]-/.test(id) && (!s || s.role !== id[0])) return go(s ? s.role + "-home" : "login");
-  if (id === "p-committee" && !authState.admin) return go(s ? "p-home" : "login");
+  if ((id === "p-committee" || id === "p-applications") && !authState.admin) return go(s ? "p-home" : "login");
   if (PGP[id] && !PGP[id].some(can)) return go("p-home");
   const pg = pages.find(p => p.id === id) || pages[0]; id = pg.id;
   if (stack[stack.length - 1] !== id) stack.push(id);
@@ -1194,7 +1338,7 @@ function route() {
   $$("#nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + id));
   $("#dd").classList.remove("open"); $("#ddb").setAttribute("aria-expanded", "false");
   $("#ddb").classList.toggle("on", ["teachers", "executive", "organizing"].includes(id));
-  $("#nav").classList.remove("open"); window.scrollTo(0, 0);
+  $("#nav").classList.remove("open"); $("#navScrim").classList.remove("on"); document.body.classList.remove("nav-open"); $("#menuBtn").setAttribute("aria-expanded","false"); window.scrollTo(0, 0);
 }
 $("#backBtn").onclick = () => { stack.pop(); const s = session(); go(stack.pop() || (s ? s.role + "-home" : "home")); };
 $("#ddb").onclick = e => { e.stopPropagation(); const o = $("#dd").classList.toggle("open"); $("#ddb").setAttribute("aria-expanded", o); };
@@ -1206,9 +1350,9 @@ addEventListener("hashchange", () => { if (authState.ready) route(); });
 // ---------- live data + sign-in state ----------
 let unsubs = [];
 const sub = (k, q) => unsubs.push(onSnapshot(q, snap => { cache[k] = snap.docs.map(d => ({ ...d.data(), id: d.id })); if (k === "members" || k === "notices") bdSoon(); refresh(); }, e => console.warn(k, e.code)));
-const subStaff = () => { sub("members", collection(fs, "members")); if (can("members")) sub("roster", collection(fs, "roster")); sub("notices", collection(fs, "notices")); sub("formal", collection(fs, "formal")); sub("notifs", query(collection(fs, "notifs"), where("to", "==", "p"))); sub("records", collection(fs, "records")); sub("dposts", collection(fs, "dposts")); sub("attlist", collection(fs, "attlist")); sub("feeitems", collection(fs, "feeitems")); if (can("qa")) sub("qall", collection(fs, "questions")); };
-PUB.forEach(k => onSnapshot(k === "qa" ? query(collection(fs, "questions"), where("answered", "==", true)) : collection(fs, k), snap => { cache[k] = snap.docs.map(d => ({ ...d.data(), id: d.id })); if (k === "settings") { const a = $("main>section.active"); if (a && a.id === "register" && regShown !== regOpen()) R.register(a); } refresh(); }, e => console.warn(k, e.code)));
-const LIVE = ["home", "teachers", "executive", "organizing", "gallery", "p-home", "m-home", "m-profile", "m-feed", "p-feed", "m-notices", "notices", "p-requests", "p-roster", "p-members", "p-me", "ranking", "m-dept", "m-record", "p-depts", "p-member", "p-record", "contact", "projects", "p-qa", "m-attend", "m-fees", "m-attlist", "p-attlist", "p-videos", "p-projects", "joinus"];
+const subStaff = () => { sub("members", collection(fs, "members")); if (can("members")) sub("roster", collection(fs, "roster")); sub("notices", collection(fs, "notices")); sub("formal", collection(fs, "formal")); sub("notifs", query(collection(fs, "notifs"), where("to", "==", "p"))); sub("records", collection(fs, "records")); sub("dposts", collection(fs, "dposts")); sub("attlist", collection(fs, "attlist")); sub("feeitems", collection(fs, "feeitems")); if (authState.admin) { sub("applications", collection(fs, "applications")); sub("privateSettings", collection(fs, "privateSettings")); } if (can("qa")) sub("qall", collection(fs, "questions")); };
+PUB.forEach(k => onSnapshot(k === "qa" ? query(collection(fs, "questions"), where("answered", "==", true)) : collection(fs, k), snap => { cache[k] = snap.docs.map(d => ({ ...d.data(), id: d.id })); if (k === "settings") { const a = $("main>section.active"); if (a && a.id === "register") R.register(a); } refresh(); }, e => console.warn(k, e.code)));
+const LIVE = ["home", "teachers", "executive", "organizing", "panel-profile", "gallery", "p-home", "m-home", "m-profile", "m-feed", "p-feed", "m-notices", "notices", "p-requests", "p-roster", "p-members", "p-me", "ranking", "m-dept", "m-record", "p-depts", "p-member", "p-record", "contact", "projects", "p-qa", "m-attend", "m-fees", "m-attlist", "p-attlist", "p-videos", "p-projects", "p-applications", "joinus"];
 function refresh(full) {
   if (!authState.ready || authBusy) return;
   paintAll();
@@ -1226,7 +1370,8 @@ onAuthStateChanged(auth, async user => {
     const em = (user.email || "").toLowerCase();
     try {
       const st = em && em !== CONFIG.adminEmail ? await getDoc(doc(fs, "staff", em)).catch(() => null) : null;
-      if ((em === CONFIG.adminEmail || (st && st.exists())) && !user.emailVerified) { sendEmailVerification(user).catch(() => {}); authState.pending = "verify"; authState.settled = true; }
+      const uidBoundStaff = !!(st && st.exists() && st.data().uid === user.uid);
+      if ((em === CONFIG.adminEmail || (st && st.exists() && !uidBoundStaff)) && !user.emailVerified) { sendEmailVerification(user).catch(() => {}); authState.pending = "verify"; authState.settled = true; }
       else if (em === CONFIG.adminEmail) {
         Object.assign(authState, { role: "p", admin: true, ref: doc(fs, "staff", em), me: { name: "Admin", post: "Admin", pid: "ADMIN" } });
         unsubs.push(onSnapshot(authState.ref, s => { authState.me = { name: "Admin", post: "Admin", pid: "ADMIN", ...(s.exists() ? s.data() : {}) }; refresh(); }));
@@ -1236,12 +1381,30 @@ onAuthStateChanged(auth, async user => {
         unsubs.push(onSnapshot(st.ref, x => { const pm = (x.data() || {}).perms || []; if (JSON.stringify(pm) !== JSON.stringify(authState.perms)) { authState.perms = pm; refresh(true); } }));
         const c = await getDoc(authState.ref); authState.me = { ...(c.exists() ? c.data() : { name: em, post: "Panelist" }), cid };
         unsubs.push(onSnapshot(authState.ref, s => { if (s.exists()) { authState.me = { ...s.data(), cid }; refresh(); } }));
-        subStaff(); authState.settled = true;
+        subStaff(); sub("applications", query(collection(fs, "applications"), where("applicantUid", "==", user.uid))); authState.settled = true;
       } else {
+        let upgradeWatcherStarted = false;
         unsubs.push(onSnapshot(doc(fs, "members", user.uid), s => {
           const m = s.exists() ? { ...s.data(), id: s.id } : null, was = authState.role;
-          cache.members = m ? [m] : []; authState.unmapped = !m; authState.pending = m && m.status !== "approved" ? m.status : null; authState.role = m && m.status === "approved" ? "m" : null; authState.settled = true;
-          if (authState.role === "m" && was !== "m") { sub("notices", collection(fs, "notices")); sub("formal", collection(fs, "formal")); sub("notifs", query(collection(fs, "notifs"), where("to", "==", user.uid))); sub("dposts", collection(fs, "dposts")); sub("attlist", collection(fs, "attlist")); sub("feeitems", collection(fs, "feeitems")); sub("records", query(collection(fs, "records"), where("sid", "==", user.uid))); }
+          cache.members = m ? [m] : [];
+          // Once Admin promotes this same UID to panelist, keep the panelist role
+          // even while the member document listener continues receiving updates.
+          const alreadyPanelist = authState.role === "p" && !!authState.me?.cid;
+          authState.unmapped = !m; authState.pending = alreadyPanelist ? null : (m && m.status !== "approved" ? m.status : null);
+          if (!alreadyPanelist) { authState.role = m && m.status === "approved" ? "m" : null; authState.me = m; }
+          authState.settled = true;
+          if (authState.role === "m" && was !== "m") { sub("applications", query(collection(fs, "applications"), where("applicantUid", "==", user.uid))); sub("notices", collection(fs, "notices")); sub("formal", collection(fs, "formal")); sub("notifs", query(collection(fs, "notifs"), where("to", "==", user.uid))); sub("dposts", collection(fs, "dposts")); sub("attlist", collection(fs, "attlist")); sub("feeitems", collection(fs, "feeitems")); sub("records", query(collection(fs, "records"), where("sid", "==", user.uid))); }
+          if (authState.role === "m" && !upgradeWatcherStarted && em) {
+            upgradeWatcherStarted = true;
+            const staffRef = doc(fs, "staff", em);
+            unsubs.push(onSnapshot(staffRef, async staffSnap => {
+              if (!staffSnap.exists() || staffSnap.data().uid !== user.uid || authState.user?.uid !== user.uid) return;
+              const stData=staffSnap.data(), cRef=doc(fs,"committee",stData.cid), cSnap=await getDoc(cRef);
+              if (!cSnap.exists()) return;
+              authState.role="p"; authState.pending=null; authState.admin=false; authState.perms=stData.perms||[]; authState.ref=cRef; authState.me={...cSnap.data(),cid:stData.cid};
+              subStaff(); toast("Your panelist application was approved. Your panelist access is now active."); refresh(true);
+            }, err=>console.warn("staff upgrade watcher",err.code)));
+          }
           refresh(was !== authState.role);
         }, e => { authState.settled = true; console.warn(e.code); }));
       }

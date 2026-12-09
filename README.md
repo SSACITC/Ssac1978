@@ -1,43 +1,54 @@
 # SSACITC Website — Updated Project
 
-This folder contains the complete set of website files supplied or recovered for the current SSACITC project, including the updated registration workflow, styles, QR generator, logo, hero image, and the latest Firestore rules available in the project Library.
+This project contains the SSACITC website, its Firebase client application, QR generator, images, and Firestore security rules.
 
-## Files
+## Project files
 
-- `index.html` — public website structure and all page containers
-- `style.css` — main responsive website styles
-- `panel.css` — panel, member, fees, QR and dashboard styles
-- `script.js` — Firebase authentication, Firestore data, registration, member/panelist UI and interactions
-- `qr.js` — QR code generator used by member cards and attendance scanning
+- `index.html` — public pages, navigation, and private-area page containers
+- `style.css` — responsive public layout, home-page effects, and mobile side drawer
+- `panel.css` — dashboard, member list, panelist profile, fees, QR and application components
+- `script.js` — Firebase Auth/Firestore integration, registration, members, panelists, applications, decisions and role routing
+- `qr.js` — browser QR generator
 - `boot.js` — loading/error fallback
-- `logo.jpg` — SSACITC logo
-- `hero.jpg` — home-page hero artwork
-- `firestore.rules` — latest Firestore security rules available in the project Library
+- `logo.jpg`, `hero.jpg` — SSACITC visual assets
+- `firestore.rules` — security rules for the updated collections and workflows
 
-## Registration form PDF
+## Updated UI and workflows
 
-After a successful registration, the page displays a unique registration number and a **Download Registration Form (PDF)** button. The button opens a print-ready A4 registration record. Choose **Save as PDF** in the browser print dialog. The form includes the full club name, registration number, submitted student details, application date, application status, and signature spaces. Pending applications and applications matched against the panelist/admin member roster both receive the form.
+- Member-list avatars use fixed-size image elements and consistent circular cropping.
+- The mobile public navigation opens as a left-side drawer. Its controls switch between compact icon-only mode and expanded mode; the selection is remembered on that browser.
+- The Home page has reordered calls to action, floating topic tags, and expanded club information, mission, vision, site features and membership steps.
+- Teachers, Executive and Organizing panel cards open a dedicated panelist profile page. Public panelist profiles can display their photo, post, role description, contribution, email, mobile number and social usernames/links.
+- Panelists can submit leave applications and (when enabled) higher-position applications. Approved and rejected decisions can be printed or saved as PDF with the Admin signature.
+- Members can apply for panelist positions when Admin opens that option. Admin approval creates a committee profile and an Admin-managed staff permission record tied to the applicant's existing Firebase UID; the same member login can transition to panelist access.
+- Admin controls registration and the two application windows. Admin can review requests in the Applications inbox and approve or reject them.
+- The Member Fees Classic Mode has no Scholarship column or Scholarship total.
 
-## Fees
+## Application data and security
 
-The Member Fees Classic Mode no longer displays a Scholarship column or Total Scholarship row. Other fee calculations and the General view remain unchanged.
+- Application documents are stored in Firestore `applications`. Applicants can read only their own applications; the verified Admin can read and decide all applications.
+- Admin signature data is stored in `privateSettings/approvalSignature`, which is Admin-only. The public `settings` collection is not used for signatures.
+- Role and permission data remain in `staff`; only Admin can write staff records.
+- For a member promoted to panelist, the Admin-created staff record includes the applicant UID. Firestore rules use that UID binding for the approved transition, so the member's original ID/password account can keep working without creating a second login.
+- Supporting images are compressed in the browser and stored as bounded image data in the application document. Keep uploads small; large files are rejected.
 
-## Home page
+## Deployment instructions
 
-The Home page now includes an expanded club introduction, mission, vision, website features, membership steps and calls to action. New home content has Bangla translations for the site's language toggle.
+1. Upload all files in this folder to the same GitHub Pages root. Do not rename the files. `index.html` must remain in the root.
+2. Confirm the Firebase project configuration in `script.js` is still the intended SSACITC project.
+3. Review `firestore.rules` against your existing live rules, then publish it in Firebase Console → Firestore Database → Rules. The new workflows will not work until matching rules are published.
+4. In the Admin account, open the relevant application windows from the Admin home page. Upload the Admin signature image from the Applications inbox if signed PDF decisions are required.
+5. Test with designated test accounts for Admin, an existing panelist, an approved member and a pending registration before publishing to all students.
 
-## Deployment
+## Validation performed in this build
 
-1. Upload all website files (`index.html`, CSS, JS, `logo.jpg`, and `hero.jpg`) together to the same hosting directory. Keep filenames unchanged.
-2. The app uses the Firebase project configuration already present in `script.js`.
-3. The provided `firestore.rules` is included for reference. If you need to update rules, review them in Firebase Console → Firestore Database → Rules before publishing. Do not replace working production rules without checking the project's current rules first.
-4. The website uses GitHub Pages-compatible relative asset paths. The QR links in `script.js` still point to the configured site URL.
+- JavaScript syntax checked with Node.js.
+- QR and boot scripts syntax checked.
+- HTML section IDs checked for duplicates and all local `#anchor` links checked for existing targets.
+- Required local files and page asset references checked.
+- CSS brace balance checked.
+- Firestore rules were reviewed statically for the new application, private signature, UID-bound promotion and notification paths.
 
-## Checks performed
+## Important testing limitation
 
-- JavaScript syntax check passed for `script.js`, `qr.js`, and `boot.js` using Node.js.
-- Local asset references from `index.html` were checked.
-- CSS opening/closing brace counts were checked.
-- The Classic Mode source was checked to confirm that Scholarship labels and totals are absent.
-
-A live Firebase registration/login and role-permission test was not completed because it requires access to the deployed Firebase project and a test account. Test those workflows on the live site before announcing the update.
+This environment does not have access to the live Firebase test accounts or the right to publish project rules. The Firebase login, Firestore permissions, approval transitions, QR camera access and actual print dialog therefore have not been verified end-to-end against the live project. Do not treat static checks as a substitute for that production test. The site bundle is ready for staging, but publish the rules and complete the test-account checklist before announcing the release.

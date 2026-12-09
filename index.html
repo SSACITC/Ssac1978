@@ -12,21 +12,26 @@
 <meta property="og:type" content="website">
 <link rel="icon" href="logo.jpg">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&family=Outfit:wght@500;600&family=Noto+Sans+Bengali:wght@400;600&display=swap">
-<link rel="stylesheet" href="style.css?v=7">  
-<link rel="stylesheet" href="panel.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">  
+<link rel="stylesheet" href="panel.css?v=8">
 </head>
 <body>
 <div class="bgfx" aria-hidden="true"><i></i><i></i><i></i><canvas id="net"></canvas></div>
 <header class="top">
   <button class="back" id="backBtn" hidden aria-label="Back" data-ic="back"></button><a class="brand" href="#home"><img src="logo.jpg" alt="SSACITC logo"><span><b>SSACITC</b><small>SSAC Information and Technology Club</small></span></a>
   <button class="lang" id="langBtn" aria-label="Language" type="button">বাংলা</button>
-  <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" data-ic="menu"></button>
+  <button class="menu-btn" id="menuBtn" aria-label="Open side navigation" aria-expanded="false" data-ic="menu"></button>
   <button class="kebab" id="kebab" aria-label="Menu" aria-haspopup="true" data-ic="dots" hidden></button><div class="kmenu" id="kmenu" hidden></div>
-  <nav id="nav">
+  <nav id="nav" aria-label="Main navigation">
+    <div class="nav-drawer-tools">
+      <div><b>SSACITC NAVIGATION</b><small>Explore the club</small></div>
+      <div class="nav-view-controls"><button type="button" id="navCompactBtn" aria-label="Compact sidebar" title="Compact view">▥</button><button type="button" id="navExpandBtn" aria-label="Expanded sidebar" title="Expanded view">☷</button></div>
+    </div>
     <a href="#home">Home</a><a href="#about">About</a><a href="#focus">Focus areas</a><div class="dd" id="dd"><button type="button" class="ddb" id="ddb" aria-expanded="false" aria-haspopup="true">Panel <span data-ic="caret"></span></button><div class="ddm" id="ddm"><a href="#teachers">Teachers’ Panel</a><a href="#executive">Executive Panel</a><a href="#organizing">Organizing Panel</a></div></div><a href="#ranking">Ranking</a><a href="#events">Activities</a><a href="#projects">Projects</a><a href="#gallery">Gallery</a><a href="#notices">Notices</a><a href="#join">Membership</a><a href="#contact">Contact</a>
     <span class="acts" id="acts"></span>
   </nav>
 </header>
+<div id="navScrim" aria-hidden="true"></div>
 
 <main>
 <section id="home" class="hero">
@@ -34,9 +39,11 @@
     <p class="kick">Safiuddin Sarker Academy and College Information and Technology Club</p>
     <h1>Build the future with technology.</h1>
     <p class="lead">A student technology club. Explore ideas, develop skills, and build alongside others.</p>
-    <div class="btns"><a class="btn primary" href="#about">Explore the club <span data-ic="arrow"></span></a><a class="btn ghost" href="#joinus">Join SSACITC</a><a class="btn ghost" href="#login">Log in</a></div>
+    <div class="btns"><a class="btn primary" href="#joinus">Join SSACITC <span data-ic="arrow"></span></a><a class="btn ghost" href="#about">Explore the club</a></div>
   </div>
-  <div class="orb"><i class="ring r1"></i><i class="ring r2"></i><img src="hero.jpg" alt="SSAC Information Technology Club logo"></div>
+  <div class="orb"><i class="ring r1"></i><i class="ring r2"></i><img src="hero.jpg" alt="SSAC Information Technology Club logo">
+    <span class="float-tag ft-code">&lt;/&gt; Build</span><span class="float-tag ft-ai">AI · Create</span><span class="float-tag ft-robot">Robotics</span><span class="float-tag ft-web">Web · Design</span>
+  </div>
   <nav class="tiles" id="tiles" aria-label="Quick links"></nav>
   <div id="homeDetails" class="home-details"></div>
 </section>
@@ -132,6 +139,8 @@
 <section id="p-qa" class="page"></section>
 <section id="p-videos" class="page"></section>
 <section id="p-projects" class="page"></section>
+<section id="panel-profile" class="page"></section>
+<section id="p-applications" class="page"></section>
 </main>
 
 <footer class="foot">
@@ -142,7 +151,7 @@
 
 <div id="lb" hidden></div>
 <nav class="bnav" id="bnav"></nav><div id="toast" role="status"></div>
-<script src="boot.js?v=7"></script>
-<script type="module" src="script.js?v=7"></script>
+<script src="boot.js?v=8"></script>
+<script type="module" src="script.js?v=8"></script>
 </body>
 </html>
