@@ -1,0 +1,16 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /videos/{fileName} {
+      allow read: if true;
+      allow create, update: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'vlogselectroshial@gmail.com'
+        && request.resource.size < 300 * 1024 * 1024
+        && request.resource.contentType.matches('video/.*');
+      allow delete: if request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'vlogselectroshial@gmail.com';
+    }
+  }
+}

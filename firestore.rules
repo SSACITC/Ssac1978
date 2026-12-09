@@ -47,6 +47,9 @@ service cloud.firestore {
     match /projects/{id} { allow read: if true; allow write: if has('projects'); }
     match /rank/{id} { allow read: if true; allow write: if has('ranking'); }
     match /settings/{id} { allow read: if true; allow write: if isAdmin(); }
+    // Public homepage data: event details and aggregate counts only, never member records.
+    match /events/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /publicStats/{id} { allow read: if true; allow write: if isAdmin(); }
     match /privateSettings/{id} { allow read, write: if isAdmin(); }
 
     match /questions/{id} {
