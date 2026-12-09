@@ -169,8 +169,8 @@ P.dots = '<circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circ
 Object.assign(P, { check: '<path d="M20 6 9 17l-5-5"/>', cash: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>', help: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/>', video: '<path d="m22 8-6 4 6 4z"/><rect x="2" y="6" width="14" height="12" rx="2"/>', trophy: '<path d="M6 9H4a2 2 0 0 1-2-2V5h4M18 9h2a2 2 0 0 0 2-2V5h-4M6 3h12v6a6 6 0 0 1-12 0zM12 15v4M8 21h8"/>' });
 const ic = n => `<svg class="i" viewBox="0 0 24 24">${P[n] || ""}</svg>`;
 $$("[data-ic]").forEach(el => el.innerHTML = ic(el.dataset.ic));
-const NAV_SYMBOLS = {"#home":"⌂","#about":"ⓘ","#focus":"✧","#teachers":"♙","#executive":"♧","#organizing":"◎","#ranking":"♜","#events":"◷","#projects":"⌘","#gallery":"▧","#notices":"▤","#join":"＋","#contact":"✉"};
-[...$("#nav").querySelectorAll(":scope > a, #ddm > a")].forEach(a => { const h=a.getAttribute("href"); if(NAV_SYMBOLS[h]) a.dataset.navSymbol=NAV_SYMBOLS[h]; });
+const NAV_ICONS = {"#home":"home","#about":"about","#focus":"focus-areas","#ranking":"ranking","#events":"activities","#projects":"projects","#gallery":"gallery","#notices":"notices","#join":"membership","#contact":"contact"};
+[...$("#nav").querySelectorAll(":scope > a, #ddm > a")].forEach(a => { const h=a.getAttribute("href"); if(NAV_ICONS[h]) { const im=document.createElement("img"); im.className="nav-icon"; im.src=`icons2/svg/${NAV_ICONS[h]}.svg`; im.alt=""; im.setAttribute("aria-hidden","true"); a.prepend(im); } });
 const setNavCompact = compact => { const n=$("#nav"); if(!n)return; n.classList.toggle("nav-compact",!!compact); try{localStorage.setItem("ssacitc-nav-compact",compact?"1":"0");}catch(e){} };
 try{setNavCompact(localStorage.getItem("ssacitc-nav-compact")==="1");}catch(e){}
 $("#navCompactBtn").onclick=()=>setNavCompact(true); $("#navExpandBtn").onclick=()=>setNavCompact(false);
@@ -232,39 +232,46 @@ const makeRegistrationNo = () => {
 const registrationStatus = m => m.status === "approved" ? "Registered / Member-list matched" : "Pending committee review";
 function downloadRegistrationForm(m) {
   const w = window.open("", "_blank");
-  if (!w) return toast("Allow pop-ups to download the registration PDF.");
-  const fields = [
-    ["Registration No.", m.registrationNo || "Not assigned"],
-    ["Application date", new Date(m.registeredAt || m.at || Date.now()).toLocaleDateString("en-GB")],
-    ["Applicant full name", m.name], ["Student ID number", m.sid], ["Class", m.cls],
-    ["Roll number", m.roll], ["Mobile / WhatsApp", m.phone], ["Email address", m.email],
-    ["Date of birth", m.birth || "—"], ["Department", m.dept], ["Learning area", m.learn],
-    ["Why do you want to join?", m.why || "—"], ["Registration status", registrationStatus(m)]
-  ];
-  const rows = fields.map(([k,v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("");
-  w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(m.registrationNo || "SSACITC Registration Form")}</title>
+  if (!w) return toast("Allow pop-ups to open your registration form.");
+  const date = new Date(m.registeredAt || m.at || Date.now()).toLocaleDateString("en-GB");
+  const val = x => esc(x || "—");
+  w.document.write(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SSACITC Membership Registration</title>
   <style>
-  *{box-sizing:border-box}body{font:14px/1.55 Arial,sans-serif;color:#172033;margin:0;background:#eef1f7}
-  .toolbar{max-width:800px;margin:18px auto;display:flex;gap:10px;justify-content:flex-end}
-  button{border:0;border-radius:7px;padding:11px 18px;background:#14234b;color:white;font-weight:700;cursor:pointer}
-  .sheet{width:210mm;min-height:297mm;margin:0 auto 24px;background:white;padding:17mm 18mm;box-shadow:0 8px 30px #0002}
-  .brand{text-align:center;border-bottom:2px solid #243d75;padding-bottom:14px}.brand h1{font-size:19px;line-height:1.35;margin:0 0 5px;color:#152650}.brand p{margin:0;color:#53617d;font-size:12px}
-  .sub{text-align:center;font-size:17px;font-weight:700;letter-spacing:1px;margin:18px 0 12px;color:#152650}
-  .regno{border:2px solid #263e79;background:#f2f6ff;padding:11px 14px;text-align:center;font-size:16px;font-weight:700;margin:12px 0 18px}
-  table{width:100%;border-collapse:collapse}th,td{border:1px solid #cbd3e2;padding:9px 10px;text-align:left;vertical-align:top}th{width:31%;background:#f4f6fa;font-weight:700}td{overflow-wrap:anywhere}
-  .note{margin-top:18px;padding:12px;border:1px solid #cbd3e2;background:#fafbfe;font-size:12px}
-  .sign{display:grid;grid-template-columns:1fr 1fr;gap:50px;margin-top:55px}.sign div{border-top:1px solid #59657a;padding-top:8px;text-align:center;font-size:12px}
-  .foot{text-align:center;margin-top:32px;font-size:10px;color:#667085}
-  @page{size:A4;margin:0} @media print{body{background:white}.toolbar{display:none}.sheet{margin:0;box-shadow:none;width:210mm;min-height:297mm;page-break-after:avoid}}
-  @media screen and (max-width:800px){.sheet{width:100%;min-height:0;padding:24px 18px}.toolbar{padding:0 16px}}
-  </style></head><body>
-  <div class="toolbar"><button id="savePdf">Download / Save as PDF</button><button id="closePdf">Close</button></div>
-  <main class="sheet"><header class="brand"><h1>Safiuddin Sarker Academy and College<br>Information and Technology Club</h1><p>SSACITC · Official Membership Registration Record</p></header>
-  <div class="sub">MEMBERSHIP REGISTRATION FORM</div><div class="regno">REGISTRATION NO.: ${esc(m.registrationNo || "Not assigned")}</div>
-  <table>${rows}</table>
-  <div class="note"><b>Important:</b> Keep this registration record for future reference. A pending application becomes active only after review by an authorised club panelist. This document is a registration record and does not replace the official member ID card.</div>
-  <div class="sign"><div>Applicant signature</div><div>Parent / Guardian signature</div></div>
-  <div class="foot">Safiuddin Sarker Academy and College Information and Technology Club · SSACITC</div></main></body></html>`);
+  *{box-sizing:border-box}body{font:12px/1.45 Arial,sans-serif;color:#17213d;margin:0;background:#eef1f7}
+  .toolbar{max-width:210mm;margin:14px auto;display:flex;justify-content:flex-end;gap:8px}
+  button{border:0;border-radius:7px;padding:10px 16px;background:#14234b;color:white;font-weight:700}
+  .sheet{width:210mm;min-height:297mm;margin:0 auto 20px;background:#fff;padding:12mm 12mm 10mm;box-shadow:0 8px 30px #0002}
+  .head{background:#0c1535;color:white;padding:15px 18px;display:flex;align-items:center;gap:16px;border-bottom:5px solid #77cfe0}
+  .head img.logo{width:78px;height:78px;object-fit:contain}.head h1{font-size:20px;line-height:1.2;margin:0 0 5px}.head p{margin:0;color:#9de1ed;font-size:12px}
+  .formno{margin-left:auto;align-self:flex-start;font-size:10px;white-space:nowrap}
+  .section{background:#101a3c;color:#fff;padding:6px 10px;margin:15px 0 9px;border-left:5px solid #68c9d9;font-weight:bold}
+  .personal{display:grid;grid-template-columns:1fr 1fr 92px;gap:8px 12px}.field{min-height:43px}.field.wide{grid-column:span 2}.field label{display:block;color:#59647d;font-size:10px;margin-bottom:3px}.value{min-height:27px;border:1px solid #b9bfd0;border-radius:4px;background:#f4f5fa;padding:5px 7px;overflow-wrap:anywhere}
+  .photo{grid-column:3;grid-row:1 / span 4;border:1px dashed #aab2c7;border-radius:6px;min-height:125px;display:flex;align-items:center;justify-content:center;padding:5px;color:#69738a;text-align:center;font-size:10px}.photo img{max-width:100%;max-height:125px;object-fit:contain}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}.why{min-height:74px;white-space:pre-wrap}
+  .declaration{display:flex;gap:8px;align-items:flex-start;margin:12px 0 30px}.tick{width:14px;height:14px;border:1px solid #25304c;flex:none}
+  .signs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:25px;margin:30px 0 18px}.line{border-top:1px solid #65708a;padding-top:4px;color:#667089;font-size:10px}
+  .office{border:1px dashed #9da8c0;background:#f5f6fb;padding:10px;border-radius:6px;font-size:10px}
+  .foot{border-top:1px solid #d5d9e4;margin-top:24px;padding-top:8px;color:#667089;font-size:9px;display:flex;justify-content:space-between}
+  @page{size:A4;margin:0}@media print{body{background:#fff}.toolbar{display:none}.sheet{margin:0;box-shadow:none;width:210mm;min-height:297mm;page-break-after:avoid}}
+  @media screen and (max-width:760px){.sheet{width:100%;min-height:0;padding:16px}.head h1{font-size:16px}.toolbar{padding:0 12px}}
+  </style></head><body><div class="toolbar"><button id="savePdf">Download / Save as PDF</button><button id="closePdf">Close</button></div>
+  <main class="sheet"><header class="head"><img class="logo" src="logo.jpg" alt="SSACITC"><div><h1>MEMBERSHIP REGISTRATION</h1><p>SSAC Information Technology Club</p><p>Explore ideas. Develop skills. Build alongside others.</p></div><div class="formno">FORM NO: ${val(m.registrationNo)}</div></header>
+  <div class="section">1. PERSONAL INFORMATION</div>
+  <div class="personal">
+   <div class="field wide"><label>Full name</label><div class="value">${val(m.name)}</div></div>
+   <div class="photo">${m.photoURL ? `<img src="${esc(m.photoURL)}" alt="Applicant photograph">` : "Applicant photograph"}</div>
+   <div class="field"><label>Roll</label><div class="value">${val(m.roll)}</div></div><div class="field"><label>Class</label><div class="value">${val(m.cls)}</div></div>
+   <div class="field"><label>ID number (10 digits)</label><div class="value">${val(m.sid)}</div></div><div class="field"><label>Date of birth (DD / MM / YYYY)</label><div class="value">${val(m.birth ? new Date(m.birth+"T00:00:00").toLocaleDateString("en-GB") : "")}</div></div>
+   <div class="field"><label>Mobile (WhatsApp)</label><div class="value">${val(m.phone)}</div></div><div class="field"><label>Email</label><div class="value">${val(m.email)}</div></div>
+  </div>
+  <div class="section">2. CLUB PREFERENCE</div>
+  <div class="two"><div class="field"><label>Department</label><div class="value">${val(m.dept)}</div></div><div class="field"><label>Section (what you want to learn)</label><div class="value">${val(m.learn)}</div></div></div>
+  <div class="field" style="margin-top:8px"><label>Why do you want to join?</label><div class="value why">${val(m.why)}</div></div>
+  <div class="section">3. DECLARATION</div>
+  <div class="declaration"><span class="tick">✓</span><span>I have read the rules of SSACITC and agree to follow them. The information above is true to the best of my knowledge.</span></div>
+  <div class="signs"><div class="line">Applicant signature</div><div class="line">Date: ${date}</div><div class="line">Authorised by (Club Executive)</div></div>
+  <div class="office"><b>FOR OFFICE USE ONLY</b><p>Member ID: __________________ &nbsp;&nbsp; Received on: ${date} &nbsp;&nbsp; Status: ${m.status === "approved" ? "Approved" : "Pending"} / Rejected</p><small>Registration status: ${val(registrationStatus(m))}</small></div>
+  <div class="foot"><span>ssacitc.github.io/Ssac1978</span><span>Build | AI & Create | Robotics | Web & Design</span></div></main></body></html>`);
   w.document.close();
   w.document.getElementById("savePdf").addEventListener("click", () => w.print());
   w.document.getElementById("closePdf").addEventListener("click", () => w.close());
@@ -279,6 +286,7 @@ R.register = pg => {
   <div class="two"><label>Class<select name="cls" required><option value="">Select</option>${[6, 7, 8, 9, 10, 11, 12].map(c => `<option value="${c}">Class ${c}</option>`).join("")}</select></label><label>ID number (10 digits)<input name="sid" required inputmode="numeric" maxlength="10" pattern="[0-9]{10}" title="Exactly 10 digits"></label></div>
   <div class="two"><label>Mobile (WhatsApp)<input name="phone" type="tel" required></label><label>Email<input name="email" type="email" required></label></div>
   <label>Date of birth<input name="birth" type="date" required max="${todayStr()}"></label>
+  <label>Applicant photo (JPG, PNG or WEBP; maximum 2 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" required><small class="muted">Upload a clear passport-size photograph. Maximum file size: 2 MB.</small></label>
   <label>Why do you want to join?<textarea name="why" rows="4" required placeholder="Write in detail"></textarea></label>
   <div class="two"><label>Department<select name="dept" required><option value="">Select</option>${Object.keys(CONFIG.depts).map(d => `<option>${d}</option>`).join("")}</select></label><label>Section (what you want to learn)<select name="learn" required disabled><option value="">Select department first</option></select></label></div>
   <div class="two"><label>Password<input name="pw" type="password" minlength="8" required></label><label>Confirm password<input name="pw2" type="password" required></label></div>
@@ -286,14 +294,15 @@ R.register = pg => {
   const dsel = $("[name=dept]", pg), lsel = $("[name=learn]", pg);
   dsel.onchange = () => { const L = CONFIG.depts[dsel.value] || []; lsel.innerHTML = `<option value="">${L.length ? "Select" : "Select department first"}</option>` + L.map(l => `<option>${l}</option>`).join(""); lsel.disabled = !L.length; };
   $("#regF").onsubmit = async e => {
-    e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f)); d.email = d.email.trim().toLowerCase(); d.sid = d.sid.trim().toLowerCase();
+    e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f)); const photoFile = f.elements.photo.files[0]; delete d.photo; if (!photoFile || !["image/jpeg","image/png","image/webp"].includes(photoFile.type) || photoFile.size > 2 * 1024 * 1024) return msg("#regMsg", "Choose a JPG, PNG or WEBP photo up to 2 MB.", "err"); d.email = d.email.trim().toLowerCase(); d.sid = d.sid.trim().toLowerCase();
     if (!/^\d{10}$/.test(d.sid)) return msg("#regMsg", "ID number must be exactly 10 digits.", "err");
     if (!strongPw(d.pw)) return msg("#regMsg", PW_HINT, "err");
     if (d.pw !== d.pw2) return msg("#regMsg", "Passwords do not match.", "err");
     const btn = $("button.primary", f); btn.disabled = true; msg("#regMsg", "Please wait…"); authBusy = true;
     try {
       const cred = await createUserWithEmailAndPassword(auth, authEmail(d.sid), d.pw), id = cred.user.uid;
-      const base = { id, sid: d.sid, name: d.name.trim(), roll: d.roll.trim(), cls: d.cls, phone: d.phone.trim(), phone10: dg(d.phone), email: d.email, why: d.why.trim(), birth: okBirth(d.birth) ? d.birth : "", dept: d.dept, learn: d.learn, prog: [], at: Date.now(), registeredAt: Date.now(), registrationNo: makeRegistrationNo() };
+      msg("#regMsg", "Uploading your photo…"); const photoURL = await uploadMemberPhoto(photoFile, id);
+      const base = { id, photoURL, sid: d.sid, name: d.name.trim(), roll: d.roll.trim(), cls: d.cls, phone: d.phone.trim(), phone10: dg(d.phone), email: d.email, why: d.why.trim(), birth: okBirth(d.birth) ? d.birth : "", dept: d.dept, learn: d.learn, prog: [], at: Date.now(), registeredAt: Date.now(), registrationNo: makeRegistrationNo() };
       let match = true;
       try { await setDoc(doc(fs, "members", id), { ...base, status: "approved", mid: d.sid, how: "list", decidedAt: Date.now(), decidedBy: "Member list" }); }
       catch (er) { match = false; await setDoc(doc(fs, "members", id), { ...base, status: "pending" }); }
@@ -734,6 +743,13 @@ async function uploadVideo(file, onp) {
   const S = await import(FB + "firebase-storage.js"), st = S.getStorage(fbApp), task = S.uploadBytesResumable(S.ref(st, "videos/" + uid() + "_" + file.name.replace(/[^A-Za-z0-9._-]/g, "_")), file, { contentType: file.type });
   await new Promise((ok, no) => task.on("state_changed", s => onp(Math.round(s.bytesTransferred / s.totalBytes * 100)), no, ok));
   return S.getDownloadURL(task.snapshot.ref);
+}
+async function uploadMemberPhoto(file, memberId) {
+  const S = await import(FB + "firebase-storage.js"), st = S.getStorage(fbApp);
+  const safeName = String(file.name || "photo").replace(/[^A-Za-z0-9._-]/g, "_").slice(-80);
+  const target = S.ref(st, `member-photos/${memberId}/${Date.now()}_${safeName}`);
+  const snap = await S.uploadBytes(target, file, { contentType: file.type });
+  return S.getDownloadURL(snap.ref);
 }
 const VPG = [["home", "Home page"], ["about", "About page"], ["help", "Help (Contact page)"], ["contact", "Contact page"], ["events", "Activities page"], ["projects", "Projects page"], ["gallery", "Gallery page"]];
 R["p-videos"] = pg => {
